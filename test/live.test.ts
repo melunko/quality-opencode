@@ -1,0 +1,59 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { clip, elapsed, openSteps, parseSteps, pictureBytes, readTurn, trail, visibleSteps, type Message, type Step } from "../src/live.ts"
+
+const tool = (id: string, name: string, status: string, input: unknown, content: unknown[] = []) => ({ type: "tool", id, name, state: { status, input, content } })
+const answer = (...content: unknown[]) => ({ id: "m", type: "assistant", time: { created: 1 }, content }) as Message
+const picture = { type: "file", mime: "image/png", name: "C:\\work\\tab1.png", uri: "data:image/png;base64," }
+const list = (...states: Step["state"][]) => ({ steps: states.map((state, index) => ({ title: `Step ${index + 1}`, state })) })
+
+test("a turn is read as steps, actions and pictures", () => {
+  const turn = readTurn([answer(
+    tool("1", "read", "completed", { path: "C:\\work\\tab1.png" }, [{ type: "text", text: "ok" }, picture]),
+    tool("2", "steps", "completed", list("done", "active")),
+    tool("3", "read", "completed", { path: "src/a.ts" }), tool("4", "read", "completed", { path: "src/b.ts" }),
+    tool("5", "shell", "error", { command: "npm test" }),
+    tool("6", "shell", "completed", { command: "python -c \"\nimport os\nprint(1)\"" }),
+    tool("7", "patch", "completed", { patchText: "*** Begin Patch\n*** Update File: src/a.ts\n@@\n*** Add File: b.ts\n+x\n*** End Patch" }),
+    tool("8", "write", "streaming", ""),
+  )], true)
+  assert.deepEqual(turn.steps, list("done", "active").steps)
+  assert.deepEqual(turn.pictures, [{ id: "m/1/1", name: "tab1.png", path: "C:\\work\\tab1.png", message: "m", part: "1", index: 1 }])
+  assert.deepEqual(trail(turn.actions, 9), [
+    { verb: "look", what: ["tab1.png"], state: "done" }, { verb: "read", what: ["a.ts", "b.ts"], state: "done" },
+    { verb: "run", what: ["npm test"], state: "failed" }, { verb: "run", what: ["python"], state: "done" },
+    { verb: "change", what: ["a.ts, b.ts"], state: "done" }, { verb: "write", what: [], state: "running" },
+  ])
+  assert.equal(turn.mood, undefined)
+})
+test("a call that was cut off by the user is not shown as running", () => {
+  assert.equal(readTurn([answer(tool("1", "shell", "running", { command: "npm test" }))], false).actions[0]!.state, "failed")
+})
+test("lists from models are read with care", () => {
+  assert.equal(parseSteps(undefined), undefined)
+  assert.equal(parseSteps({ steps: "all" }), undefined)
+  assert.equal(parseSteps({ steps: [null, { title: " " }] }), undefined)
+  assert.deepEqual(parseSteps({ steps: [{ title: "Add  the\nprices", state: "doing" }] }), [{ title: "Add the prices", state: "pending" }])
+})
+test("only an unfinished list is carried over to the next message", () => {
+  const open = answer(tool("1", "steps", "completed", list("done", "pending"))), closed = answer(tool("2", "steps", "completed", list("done", "done")))
+  assert.deepEqual(openSteps([closed, open]), list("done", "pending").steps)
+  assert.equal(openSteps([open, closed]), undefined)
+})
+test("the active step stays in view in a long list", () => {
+  const steps = list("done", "done", "done", "done", "active", "pending", "pending", "pending").steps
+  const { before, shown, after } = visibleSteps(steps, 5)
+  assert.ok(shown.some(step => step.state === "active"))
+  assert.equal(before + shown.length + after, steps.length)
+  assert.deepEqual(visibleSteps(steps, 8), { before: 0, shown: steps, after: 0 })
+})
+test("a picture is taken from the complete message only", () => {
+  const wanted = readTurn([answer(tool("1", "read", "completed", { path: "tab1.png" }, [picture]))], true).pictures[0]!
+  assert.equal(pictureBytes(answer(tool("1", "read", "completed", {}, [picture])), wanted), undefined)
+  assert.deepEqual([...pictureBytes(answer(tool("1", "read", "completed", {}, [{ ...picture, uri: "data:image/png;base64,AQID" }])), wanted)!], [1, 2, 3])
+})
+test("short texts for narrow windows", () => {
+  assert.equal(clip("zażółć gęślą", 7), "zażółć…")
+  assert.equal(elapsed(59_900), "59 s")
+  assert.equal(elapsed(125_000), "2:05")
+})

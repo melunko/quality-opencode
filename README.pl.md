@@ -15,6 +15,8 @@ opencode plugin add github:melunko/quality-opencode
 
 | | |
 | --- | --- |
+| **Widać, co robi** | Gdy agent pracuje, nad polem wiadomości odhaczają się jego kroki i widać, co robi w tej chwili. |
+| **Widać, co ogląda** | Zdjęcia, które ogląda agent, pojawiają się jako miniatury. Kliknij, by powiększyć, `←` `→` przełączają, także po zakończeniu pracy. |
 | **F1: jedno proste menu** | „Cofnij ostatnią wiadomość i jej zmiany" zamiast listy komend. Obok każdej akcji jest jej prawdziwy skrót. |
 | **Pyta, zamiast zgadywać** | Gdy brakujący szczegół zmieniłby wynik, agent najpierw zadaje do trzech krótkich pytań z gotowymi odpowiedziami. |
 | **Zatwierdzanie planu** | Gotowy plan dostaje przyciski: buduj, buduj w nowej rozmowie albo planuj dalej. |
@@ -33,5 +35,7 @@ Wszystko można wyłączyć w `/quality`. Po polsku i angielsku.
 
 - **Ochrona to pas bezpieczeństwa, a nie piaskownica.** Czyta treść komend. Skrypt lub nietypowy zapis może ją ominąć, a gdy pozwolisz OpenCode akceptować wszystko, ustępuje.
 - Zmienia tylko „pozwól" na pytanie. Twoje reguły `ask` i `deny` zostają bez zmian.
+- Kroki podaje model. Jeśli ich nie wypisze, zobaczysz trzy ostatnie działania.
+- Miniatury są ostre w terminalach z grafiką Kitty lub Sixel. W innych są rysowane kolorowymi blokami.
 - Przepisywanie, streszczenie i kroki pisane przez AI wysyłają tekst do modelu, którego już używasz, i kosztują małe dodatkowe zapytanie. Wbudowane kroki są darmowe.
 - Przetestowane na Windows z OpenCode 2.6.7. Linux i macOS nie były jeszcze testowane.

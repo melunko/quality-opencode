@@ -1,8 +1,8 @@
 {
   "name": "quality-opencode",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
-  "description": "Everyday comfort for OpenCode: one plain menu, an agent that asks instead of guessing, plan approval, next steps, better prompts and a safety net.",
+  "description": "Everyday comfort for OpenCode: the agent's steps and pictures live, one plain menu, questions instead of guesses, plan approval, next steps, better prompts and a safety net.",
   "keywords": ["opencode", "opencode-plugin", "quality-of-life", "ux", "plan-mode", "productivity"],
   "license": "MIT",
   "exports": { ".": "./src/index.ts", "./tui": "./src/tui.tsx", "./rpc": "./src/rpc.ts", "./package.json": "./package.json" },

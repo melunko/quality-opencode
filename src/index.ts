@@ -1,7 +1,8 @@
 import { Plugin } from "@opencode/plugin"
 import { danger } from "./guard.ts"
 import { locale, translator } from "./i18n.ts"
-import { askInstruction, improvePrompt, nextPrompt, recapPrompt } from "./prompts.ts"
+import { parseSteps, stepsReply } from "./live.ts"
+import { askInstruction, improvePrompt, liveInstruction, nextPrompt, recapPrompt, stepsReminder, stepsTool } from "./prompts.ts"
 import { QuestionImages, type ImageInput } from "./questions/images.ts"
 import { QualityRPC } from "./rpc.ts"
 import { normalize, type Settings } from "./settings.ts"
@@ -17,12 +18,20 @@ export default Plugin.define({
     // Subagents get their task from another agent and cannot be answered by the user.
     const subagents = new Map<string, boolean>()
     await ctx.session.hook("context", async event => {
-      const instruction = askInstruction(settings.ask)
-      if (!instruction || !event.tools || !("question" in event.tools)) return
       const agent = event.agent
       if (!subagents.has(agent)) subagents.set(agent, await ctx.agent.get({ agentID: agent }).then(reply => reply.data.mode === "subagent", () => false))
-      if (!subagents.get(agent)) event.system.push({ type: "text", text: instruction })
+      const direct = !subagents.get(agent)
+      const instruction = askInstruction(settings.ask)
+      if (direct && instruction && "question" in event.tools) event.system.push({ type: "text", text: instruction })
+      // A plan is the result of planning, so the planner needs no list of its own.
+      if (direct && settings.live && agent !== "plan" && stepsTool.name in event.tools) event.system.push({ type: "text", text: liveInstruction })
+      else delete event.tools[stepsTool.name]
     })
+    /** Conversations whose current turn has a list, or has been reminded of it. */
+    const following = new Set<string>()
+    await ctx.session.hook("prompt", event => { following.delete(event.sessionID) })
+    // The list lives in the conversation itself: the terminal reads it from the call, so there is nothing to store.
+    await ctx.tool.transform(editor => editor.add({ ...stepsTool, options: { codemode: false }, execute: async input => ({ content: stepsReply(parseSteps(input)) }) }))
     // Only ever turns "allow" into a question. Rules that ask or deny stay as the user wrote them.
     await ctx.permission.hook("evaluate", event => {
       if (!settings.guard || event.effect !== "allow" || event.action !== "shell") return
@@ -45,6 +54,12 @@ export default Plugin.define({
     // Hooks leave permission checks and the form itself to OpenCode's own question tool.
     await ctx.tool.hook("execute.before", event => { if (event.tool === "question") pictures.begin(event) })
     await ctx.tool.hook("execute.after", event => {
+      if (event.tool === stepsTool.name) following.add(event.sessionID)
+      if (["edit", "write", "patch"].includes(event.tool) && event.status === "completed" && settings.live && event.agent !== "plan" && subagents.get(event.agent) === false && !following.has(event.sessionID)) {
+        following.add(event.sessionID)
+        const { content } = event.result
+        event.result = { ...event.result, content: [...typeof content === "string" ? [{ type: "text" as const, text: content }] : content ?? [], { type: "text", text: stepsReminder }] }
+      }
       if (event.tool !== "question") return
       try { if (event.status === "completed") event.result = pictures.finish(event, event.result) } finally { pictures.end(event) }
     })

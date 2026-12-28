@@ -11,6 +11,8 @@ import { ImageClipboard } from "./images/image-clipboard.ts"
 import { nativeContexts } from "./images/native-prompt.ts"
 import { NativePreview } from "./images/preview.ts"
 import { ImageClicks, imageMarks, removeImage } from "./images/prompt.ts"
+import { liveView } from "./live-view.tsx"
+import { openSteps, type Message } from "./live.ts"
 import { progressOf, showProgress } from "./progress.ts"
 import { typing } from "./typing.ts"
 import { looksLikePlan, parseNext } from "./prompts.ts"
@@ -95,6 +97,7 @@ export default Plugin.define({
           builtin("session.new", "newChat", "talk"), builtin("session.list", "oldChat", "talk"),
           ...(inSession ? [builtin("session.undo", "undo", "talk"), builtin("session.aside", "aside", "talk"), builtin("messages.copy", "copy", "talk"), builtin("session.compact", "compact", "talk")] : []),
           own(improve, "improve", "work", "Alt+R"), own(planFirst, "planFirst", "work"), builtin("diff.open", "changes", "work"),
+          ...(live.pictures().length ? [own(live.show, "seenAll", "work")] : []),
           ...(known.has("session.background") ? [builtin("session.background", "stop", "work")] : []),
           builtin("model.list", "model", "setup"), builtin("provider.connect", "connect", "setup"), builtin("theme.switch", "theme", "setup"),
           own(preferences, "quality", "setup", "/quality"), builtin("command.palette.show", "allKeys", "setup"),
@@ -114,17 +117,19 @@ export default Plugin.define({
         const yes = (value: boolean) => value ? t("on") : t("off")
         const names = { ask: { off: t("askOff"), balanced: t("askBalanced"), always: t("askAlways") }, next: { off: t("nextOff"), simple: t("nextSimple"), ai: t("nextAi") }, ui: { auto: t("automatic"), en: "English", pl: "Polski" } }
         const key: keyof Settings | undefined = await select<keyof Settings>(t("settings"), [
-          { title: t("ask"), value: "ask", footer: names.ask[current.ask] }, { title: t("planCard"), value: "plan", footer: yes(current.plan) },
+          { title: t("ask"), value: "ask", footer: names.ask[current.ask] }, { title: t("live"), value: "live", footer: yes(current.live) }, { title: t("planCard"), value: "plan", footer: yes(current.plan) },
           { title: t("nextSteps"), value: "next", footer: names.next[current.next] }, { title: t("guard"), value: "guard", footer: yes(current.guard) },
           { title: t("home"), value: "home", footer: yes(current.home) }, { title: t("images"), value: "images", footer: yes(current.images) }, { title: t("typing"), value: "typing", footer: yes(current.typing) }, { title: t("taskbar"), value: "taskbar", footer: yes(current.taskbar) }, { title: t("ui"), value: "ui", footer: names.ui[current.ui] },
         ], last)
         if (!key) return
         last = key
-        if (key === "plan" || key === "guard" || key === "home" || key === "images" || key === "typing" || key === "taskbar") { await sync({ [key]: !current[key] }); continue }
+        if (key === "plan" || key === "live" || key === "guard" || key === "home" || key === "images" || key === "typing" || key === "taskbar") { await sync({ [key]: !current[key] }); continue }
         const value = await select<string>(t(key === "next" ? "nextSteps" : key), Object.entries(names[key]).map(([value, title]) => ({ title, value, description: value === "ai" ? t("nextAiHint") : undefined })), current[key])
         if (value) await sync({ [key]: value })
       }
     }
+
+    const live = liveView(ctx, { enabled: () => settings().live, session, t })
 
     // After a turn: a finished plan gets buttons, everything else gets next steps
     interface Offer { sessionID: string; messageID: string; plan?: string; steps: Action[] }
@@ -148,8 +153,9 @@ export default Plugin.define({
       if (settings().next === "off") return
       const edited = turn.some(message => message.content.some(part => part.type === "tool" && ["edit", "write", "patch"].includes(part.name)))
       const repository = !!ctx.data.location.vcs.info(info.location)
+      const unfinished = settings().live && openSteps(messages as unknown as Message[]) ? [step("finish")] : []
       const seeChanges: Action = { label: t("see"), run: () => ctx.keymap.dispatch("diff.open") }
-      setOffer({ ...base, steps: failed ? [step("again"), step("why")] : edited ? [seeChanges, step("test"), ...(repository ? [step("commit")] : [])] : last.agent !== "plan" && (text.trim().split(/\n\s*\n/).at(-1) ?? "").includes("?") ? [step("doIt"), step("simpler")] : [step("simpler")] })
+      setOffer({ ...base, steps: [...unfinished, ...failed ? [step("again"), step("why")] : edited ? [seeChanges, step("test"), ...(repository ? [step("commit")] : [])] : last.agent !== "plan" && (text.trim().split(/\n\s*\n/).at(-1) ?? "").includes("?") ? [step("doIt"), step("simpler")] : [step("simpler")]].slice(0, 3) })
       if (failed || settings().next !== "ai") return
       const { text: ideas } = await rpc.next({ asked, answered: text, model: last.model as { providerID: string; id: string } }, { location: location() }) as { text: string }
       const steps = parseNext(ideas).map(label => ({ label, run: () => fill(label) }))
@@ -236,6 +242,7 @@ export default Plugin.define({
     const answerPictures = (): Picture[] => answers.attached().map((image, index) => ({ label: image.name.startsWith("clipboard-") ? t("picture", { number: String(index + 1) }) : image.name.length > 24 ? `${image.name.slice(0, 23)}…` : image.name, remove: () => answers.remove(image.id) }))
     const alone = () => { const run = answers.alone(); return run && { label: t("pictureOnly"), run } }
     const slots = [
+      ctx.ui.slot({ append: "session.composer.top", render: props => live.slot(props.sessionID) }),
       ctx.ui.slot({ append: "session.composer.top", render: () => <Show when={answers.attached().length}><Pictures context={ctx} title={t("pictures")} pictures={answerPictures()} extra={alone()} /></Show> }),
       ctx.ui.slot({ append: "session.composer.top", render: pictureRow }),
       ctx.ui.slot({ prepend: "home.footer", render: () => <box alignItems="center">{pictureRow()}</box> }),
@@ -254,7 +261,7 @@ export default Plugin.define({
           </Show>
         )}</Show>
       ) }),
-      ctx.ui.slot({ append: "app", render: () => { createEffect(() => showProgress(settings().taskbar ? progressOf(ctx.ui.tabs.list()) : "idle")); createEffect(() => { if (ctx.ui.router.current().type === "home") void loadRecent().catch(() => {}) }); return null } }),
+      ctx.ui.slot({ append: "app", render: () => { createEffect(() => showProgress(settings().taskbar ? progressOf(ctx.ui.tabs.list()) : "idle", live.percent())); createEffect(() => { if (ctx.ui.router.current().type === "home") void loadRecent().catch(() => {}) }); return null } }),
     ]
     ctx.keymap.layer(() => ({ mode: "global", priority: 5, commands: [
       { id: "quality.menu", title: t("what"), group: t("title"), palette: true, bind: "f1", slash: { name: "do" }, run: guard(menu) },
@@ -262,6 +269,6 @@ export default Plugin.define({
       { id: "quality.improve", title: t("improve"), group: t("title"), palette: true, bind: "alt+r", run: guard(improve) },
       { id: "quality.recap", title: t("recap"), group: t("title"), palette: true, slash: { name: "recap" }, enabled: () => !!session(), run: guard(recap) },
     ] }))
-    return () => { disposed = true; showProgress("idle"); clearInterval(watcher); stopTyping(); answers.close(); clicks.close(); preview.close(); clipboard?.close(); stopEvents(); for (const remove of slots) remove() }
+    return () => { disposed = true; live.close(); showProgress("idle"); clearInterval(watcher); stopTyping(); answers.close(); clicks.close(); preview.close(); clipboard?.close(); stopEvents(); for (const remove of slots) remove() }
   },
 })

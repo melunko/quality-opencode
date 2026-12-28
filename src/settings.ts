@@ -4,6 +4,8 @@ export interface Settings {
   /** Ask before commands that destroy work. */
   guard: boolean
   plan: boolean
+  /** The steps of the work, what happens now and the pictures the agent looks at. */
+  live: boolean
   /** Suggestions after a turn: built-in ones are free, "ai" asks the model of the conversation. */
   next: "off" | "simple" | "ai"
   home: boolean
@@ -15,13 +17,13 @@ export interface Settings {
   taskbar: boolean
   ui: "auto" | "en" | "pl"
 }
-export const defaults: Settings = { ask: "balanced", guard: true, plan: true, next: "simple", home: true, images: true, typing: process.platform === "win32", taskbar: true, ui: "auto" }
+export const defaults: Settings = { ask: "balanced", guard: true, plan: true, live: true, next: "simple", home: true, images: true, typing: process.platform === "win32", taskbar: true, ui: "auto" }
 export function normalize(value: unknown): Settings {
   const input = (value && typeof value === "object" ? value : {}) as Partial<Settings>
   const pick = <T extends string>(item: unknown, allowed: readonly T[], fallback: T) => allowed.includes(item as T) ? item as T : fallback
   const flag = (item: unknown, fallback: boolean) => typeof item === "boolean" ? item : fallback
   return {
-    ask: pick(input.ask, ["off", "balanced", "always"], defaults.ask), guard: flag(input.guard, true), plan: flag(input.plan, true),
+    ask: pick(input.ask, ["off", "balanced", "always"], defaults.ask), guard: flag(input.guard, true), plan: flag(input.plan, true), live: flag(input.live, true),
     next: pick(input.next, ["off", "simple", "ai"], defaults.next), home: flag(input.home, true), images: flag(input.images, true), typing: flag(input.typing, defaults.typing), taskbar: flag(input.taskbar, true), ui: pick(input.ui, ["auto", "en", "pl"], "auto"),
   }
 }
