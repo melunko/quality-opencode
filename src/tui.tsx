@@ -4,7 +4,6 @@ import type { TextareaRenderable } from "@opentui/core"
 import { createEffect, createSignal, onCleanup, Show } from "solid-js"
 import { Cards, ChoiceRow, Pictures, PlanCard, Warning, type Picture, type Action, type Card } from "./components.tsx"
 import { findEditor, suggest } from "./editor.ts"
-import { danger } from "./guard.ts"
 import { locale, translator, type Key } from "./i18n.ts"
 import { WindowsClipboard } from "./images/clipboard-transport.ts"
 import { ImageClipboard } from "./images/image-clipboard.ts"
@@ -191,11 +190,8 @@ export default Plugin.define({
       if ((event.type === "session.execution.succeeded" || event.type === "session.execution.failed") && session() === sessionID) void review(sessionID, event.type.endsWith("failed")).catch(() => {}) // suggestions are optional
     })
 
-    const risk = (sessionID: string): Key | undefined => {
-      const request = ctx.data.session.permission.list(sessionID)?.[0]
-      const found = request?.action === "shell" ? request.resources.map(danger).find(Boolean) : undefined
-      return found && `danger.${found}`
-    }
+    /** Why a command needs a yes; a request of a subagent is shown in the conversation that started it. */
+    const risk = (sessionID: string) => [sessionID, ...ctx.data.session.family(sessionID)].flatMap(id => ctx.data.session.permission.list(id) ?? [])[0]?.message
 
     // Pictures in the message
     const usable = () => settings().images && ctx.ui.router.current().type !== "plugin" && !["modal", "form"].includes(ctx.keymap.mode.current())
@@ -203,7 +199,7 @@ export default Plugin.define({
     const show = (input: TextareaRenderable, label: string) => { void preview.open(input, label).catch(() => notify(t("pictureFailed"), "error")) }
     const clicks = new ImageClicks(ctx.renderer, { enabled: usable, preview: (input, mark) => show(input, mark.label), error: () => notify(t("pictureFailed"), "error") })
     clicks.start()
-    const clipboard = process.platform === "win32" ? new ImageClipboard(ctx, new WindowsClipboard(), { title: t("title"), changed: t("draftChanged"), failed: t("failed") }) : undefined
+    const clipboard = process.platform === "win32" ? new ImageClipboard(ctx, new WindowsClipboard(), { title: t("title"), changed: t("draftChanged"), failed: t("failed") }, () => settings().images) : undefined
     clipboard?.start()
     const [pictures, setPictures] = createSignal<Picture[]>([])
     let drawn = ""
@@ -211,7 +207,7 @@ export default Plugin.define({
     const watcher = setInterval(() => {
       const input = settings().images ? findEditor(ctx.renderer) as unknown as TextareaRenderable | undefined : undefined
       const marks = input ? imageMarks(input) : []
-      const state = marks.map(mark => mark.label).join()
+      const state = marks.map(mark => `${input!.id} ${mark.id} ${mark.label}`).join()
       if (state === drawn) return
       drawn = state
       setPictures(marks.map(mark => ({
@@ -250,7 +246,7 @@ export default Plugin.define({
       ctx.ui.slot({ prepend: "home.footer", render: () => <Show when={settings().home && ctx.renderer.terminalHeight >= 26}><Cards context={ctx} cards={cards()} columns={22} footer={t("more")} /></Show> }),
       // OpenCode passes the reason on, but its permission box does not show it.
       ctx.ui.slot({ append: "session.composer.top", render: props => (
-        <Show when={settings().guard ? risk(props.sessionID) : undefined}>{reason => <Warning context={ctx} text={t(reason())} />}</Show>
+        <Show when={settings().guard ? risk(props.sessionID) : undefined}>{reason => <Warning context={ctx} text={reason()} />}</Show>
       ) }),
       ctx.ui.slot({ append: "session.composer.top", render: props => (
         <Show when={offer()?.sessionID === props.sessionID ? offer() : undefined}>{current => (

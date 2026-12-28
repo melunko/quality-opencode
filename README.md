@@ -22,25 +22,25 @@ opencode plugin add github:melunko/quality-opencode
 | **Plan approval** | A finished plan gets buttons: build it, build it in a new conversation, or keep planning. |
 | **Next steps** | After a turn: show the changes, run the tests, commit. Optionally written by the AI model. |
 | **Better prompts** | `Alt+R` rewrites your message clearly. Press it again to get the original back. |
-| **Safety net** | Asks before commands that delete files, rewrite history, drop data or publish, and says why. |
+| **Safety net** | Asks before commands that delete folders or force a deletion, rewrite history, throw away uncommitted work, drop data or publish, and says why. |
 | **Pictures** | Chips above the message: click to enlarge, `×` to remove. `Ctrl+V` and `Ctrl+O` attach pictures to an answer when the agent asks something. |
 | **Where were we?** | `/recap` sums up a conversation you come back to. |
 | **Familiar keys** | `Ctrl+A`, `Home`, `Ctrl+Shift+arrows` and `Ctrl+Y` as in other Windows programs. |
 | **Taskbar status** | Working, waiting for you, or failed, on the taskbar button in Windows Terminal and other terminals with OSC 9;4. |
 | **Start screen** | Continue the last conversation, get to know the project, find problems, plan something. |
 
-Everything can be switched off in `/quality`. English and Polish.
+Each part can be switched off in `/quality`; F1, `Alt+R` and `/recap` only act when you call them. English and Polish.
 
 ## Good to know
 
-- **The safety net is a seat belt, not a sandbox.** It reads the text of shell commands. A script or an unusual spelling can get past it, and it steps aside when you let OpenCode accept every request.
+- **The safety net is a seat belt, not a sandbox.** It reads the text of shell commands. A plain `rm notes.txt` runs without a question, a script or an unusual spelling can get past it, and it steps aside when you let OpenCode accept every request.
 - It only ever turns "allow" into a question. Your own `ask` and `deny` rules stay as they are.
 - The steps come from the model. If it does not list any, you see its last three actions instead.
 - They use OpenCode's own checklist tool, `todowrite`, which is switched off by default in 2.6. If you switched it on with `experimental.todo`, the original stays.
 - Thumbnails are sharp in terminals with Kitty or Sixel graphics. Elsewhere they are drawn with coloured blocks.
 - Rewriting, recap and AI-written next steps send text to the model you already use and cost a small extra request. The built-in next steps are free.
 - Copied pictures work on Windows. Attaching a picture from the clipboard to an answer also depends on your terminal.
-- It is tested on Windows with OpenCode 2.6.7. Linux and macOS have not been tested yet.
+- It is tested on Windows 11 with OpenCode 2.6.7. Linux and macOS have not been tested yet.
 - Pictures, shortcuts and rewriting use OpenCode's message field, which has no public plugin API. A future release can break them.
 
 ## Development

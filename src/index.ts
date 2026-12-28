@@ -1,5 +1,5 @@
 import { Plugin } from "@opencode/plugin"
-import { danger } from "./guard.ts"
+import { danger, type Danger } from "./guard.ts"
 import { locale, translator } from "./i18n.ts"
 import { parseSteps, remind, stepsReply, type Pace } from "./live.ts"
 import { askInstruction, improvePrompt, liveInstruction, nextPrompt, recapPrompt, stepsTool } from "./prompts.ts"
@@ -11,21 +11,32 @@ type Model = { providerID: string; id: string; variant?: string }
 export default Plugin.define({
   id: "quality-opencode",
   async setup(ctx) {
-    let settings: Settings = normalize(await ctx.storage.get("settings"))
+    let settings: Settings
+    // Every open folder has its own instance of this plugin and all share one storage, so read before deciding anything.
+    const load = async () => { settings = normalize(await ctx.storage.get("settings")) }
+    await load()
     const answer = (request: { error: (code: "operation_failed", message: string, data: {}) => any }, run: () => Promise<{ text: string }>) =>
       run().then(({ text }) => ({ text: text.trim() }), error => request.error("operation_failed", error?.message || "Failed", {}))
 
     // Subagents get their task from another agent and cannot be answered by the user.
     const subagents = new Map<string, boolean>()
+    /** Conversations whose model was told to publish its steps. */
+    const guided = new Set<string>()
     await ctx.session.hook("context", async event => {
+      await load()
       const agent = event.agent
       if (!subagents.has(agent)) subagents.set(agent, await ctx.agent.get({ agentID: agent }).then(reply => reply.data.mode === "subagent", () => false))
       const direct = !subagents.get(agent)
       const instruction = askInstruction(settings.ask)
       if (direct && instruction && "question" in event.tools) event.system.push({ type: "text", text: instruction })
       // A plan is the result of planning, so the planner needs no list of its own.
-      if (direct && settings.live && agent !== "plan" && stepsTool.name in event.tools) event.system.push({ type: "text", text: liveInstruction })
-      else if (ours) delete event.tools[stepsTool.name]
+      if (direct && settings.live && agent !== "plan" && stepsTool.name in event.tools) {
+        guided.add(event.sessionID)
+        event.system.push({ type: "text", text: liveInstruction })
+      } else {
+        guided.delete(event.sessionID)
+        if (ours) delete event.tools[stepsTool.name]
+      }
     })
     let ours = false
     const pace = new Map<string, Pace>()
@@ -37,10 +48,14 @@ export default Plugin.define({
       if (ours) editor.add({ ...stepsTool, options: { codemode: false }, execute: async input => ({ content: stepsReply(parseSteps(input)) }) })
     })
     // Only ever turns "allow" into a question. Rules that ask or deny stay as the user wrote them.
-    await ctx.permission.hook("evaluate", event => {
-      if (!settings.guard || event.effect !== "allow" || event.action !== "shell") return
-      const found = event.resources.map(danger).find(Boolean)
+    // OpenCode asks about each part of a pipeline by itself, so the whole line is judged when the call begins.
+    const risky = new Map<string, Danger>()
+    await ctx.permission.hook("evaluate", async event => {
+      if (event.effect !== "allow" || event.action !== "shell") return
+      const found = (event.source && risky.get(event.source.id)) ?? event.resources.map(danger).find(Boolean)
       if (!found) return
+      await load()
+      if (!settings.guard) return
       event.effect = "ask"
       event.message = translator(locale(settings.ui))(`danger.${found}`)
     })
@@ -56,9 +71,15 @@ export default Plugin.define({
       }
     })().catch(() => pictures.clear())
     // Hooks leave permission checks and the form itself to OpenCode's own question tool.
-    await ctx.tool.hook("execute.before", event => { if (event.tool === "question") pictures.begin(event) })
+    await ctx.tool.hook("execute.before", event => {
+      if (event.tool === "question") pictures.begin(event)
+      const line = event.tool === "shell" && (event.input as { command?: unknown } | null)?.command
+      const found = typeof line === "string" && danger(line)
+      if (found) risky.set(event.id, found)
+    })
     await ctx.tool.hook("execute.after", event => {
-      if (settings.live && event.agent !== "plan" && subagents.get(event.agent) === false && event.status === "completed") {
+      risky.delete(event.id)
+      if (guided.has(event.sessionID) && event.status === "completed") {
         const note = remind(pace, event.sessionID, event.tool)
         const { content } = event.result
         if (note) event.result = { ...event.result, content: [...typeof content === "string" ? [{ type: "text" as const, text: content }] : content ?? [], { type: "text", text: note }] }
@@ -77,6 +98,7 @@ export default Plugin.define({
       settings: async (value, request) => {
         const { change } = value as { change?: Partial<Settings> }
         try {
+          await load()
           if (change) { settings = normalize({ ...settings, ...change }); await ctx.storage.set("settings", { ...settings }) }
           return { settings: { ...settings } }
         } catch (error) { return request.error("operation_failed", error instanceof Error ? error.message : "Failed", {}) }

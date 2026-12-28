@@ -16,7 +16,7 @@ export class ImageClipboard {
   private writing: Promise<unknown> = Promise.resolve()
   private closed = false
 
-  constructor(private readonly ctx: Pick<Context, "renderer" | "keymap" | "ui">, private readonly transport: ClipboardTransport, private readonly words: { title: string; changed: string; failed: string }) {}
+  constructor(private readonly ctx: Pick<Context, "renderer" | "keymap" | "ui">, private readonly transport: ClipboardTransport, private readonly words: { title: string; changed: string; failed: string }, private readonly wanted: () => boolean = () => true) {}
 
   start() { this.ctx.renderer.keyInput.prependListener("paste", this.onPaste) }
 
@@ -64,7 +64,7 @@ export class ImageClipboard {
   }
 
   private enabled() {
-    return !this.closed && !this.ctx.renderer.isDestroyed && this.ctx.ui.router.current().type !== "plugin"
+    return !this.closed && this.wanted() && !this.ctx.renderer.isDestroyed && this.ctx.ui.router.current().type !== "plugin"
       && !["modal", "form"].includes(this.ctx.keymap.mode.current())
   }
 

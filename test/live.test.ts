@@ -42,6 +42,9 @@ test("only an unfinished list is carried over to the next message", () => {
   const open = answer(tool("1", "todowrite", "completed", list("done", "pending"))), closed = answer(tool("2", "todowrite", "completed", list("done", "done")))
   assert.deepEqual(openSteps([closed, open]), list("done", "pending").steps)
   assert.equal(openSteps([open, closed]), undefined)
+  const dropped = answer(tool("3", "todowrite", "completed", { todos: [{ content: "Step 1", status: "cancelled" }] }))
+  assert.equal(openSteps([open, dropped]), undefined)
+  assert.deepEqual(readTurn([open, dropped], true).steps, [])
 })
 test("the active step stays in view in a long list", () => {
   const steps = list("done", "done", "done", "done", "active", "pending", "pending", "pending").steps

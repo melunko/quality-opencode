@@ -19,7 +19,8 @@ interface Host {
 export function questionPictures(ctx: Context, host: Host) {
   const lifetime = new AbortController()
   const clipboard = createHostClipboard({ maxReadBytes: MAX_IMAGE_BYTES, timeoutMs: 5000 })
-  const [images, setImages] = createSignal<{ formID: string; list: ImageSummary[] }>()
+  const [images, setImages] = createSignal<Record<string, ImageSummary[]>>({})
+  const asked = new Set<string>()
   let busy = false
   const question = (): Question | undefined => {
     const route = ctx.ui.router.current()
@@ -30,8 +31,14 @@ export function questionPictures(ctx: Context, host: Host) {
   const active = () => host.enabled() && !!question() && ctx.keymap.mode.current() === "form"
   const place = (form: Question) => form.location ?? ctx.data.session.get(form.sessionID)?.location ?? ctx.location ?? ctx.data.location.default()
   const target = (form: Question) => ({ sessionID: form.sessionID, formID: form.id })
-  const attached = () => { const form = question(), current = images(); return form && current?.formID === form.id ? current.list : [] }
-  const update = (form: Question, reply: unknown) => setImages({ formID: form.id, list: (reply as Inventory).images })
+  const update = (form: Question, reply: unknown) => setImages(all => ({ ...all, [form.id]: (reply as Inventory).images }))
+  const attached = () => {
+    const form = question()
+    if (!form) return []
+    // Pictures wait on the server, so those attached before a restart of the terminal are still there.
+    if (!asked.has(form.id)) { asked.add(form.id); void host.rpc.pictureList(target(form), { location: place(form), signal: lifetime.signal }).then(reply => { if ((reply as Inventory).images.length) update(form, reply) }, () => {}) }
+    return images()[form.id] ?? []
+  }
   const fail = (error: unknown) => {
     if (lifetime.signal.aborted) return
     const message = String((error as { message?: unknown } | undefined)?.message ?? "")
@@ -49,12 +56,13 @@ export function questionPictures(ctx: Context, host: Host) {
     void run(form).catch(fail).finally(() => { busy = false })
   }
   const paste = (textToo: boolean) => once(async form => {
-    const result = await clipboard.read({ preferredTypes: ["image/png", "text/plain"], signal: lifetime.signal })
+    const result = await clipboard.read({ preferredTypes: textToo ? ["text/plain", "image/png"] : ["image/png"], signal: lifetime.signal })
     if (result.status === "limit-exceeded") throw new Error("pictureTooBig")
-    if (result.status !== "read") return
+    if (result.status === "empty" || result.status === "cancelled") return
+    if (result.status !== "read") throw new Error()
     const { mimeType, bytes } = result.representation
     if (mimeType.startsWith("image/")) return add(form, [{ id: randomUUID(), name: `clipboard-${Date.now()}.png`, data: Buffer.from(bytes).toString("base64") }])
-    if (textToo) ctx.renderer.currentFocusedEditor?.insertText(Buffer.from(bytes).toString("utf8").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"))
+    ctx.renderer.currentFocusedEditor?.insertText(Buffer.from(bytes).toString("utf8").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"))
   })
   const pick = () => once(async form => {
     const files = process.platform === "win32" ? await pickImages(lifetime.signal) : []

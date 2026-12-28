@@ -63,26 +63,36 @@ export function liveView(ctx: Plugin.Context, host: Host) {
   // Reading on a timer instead of on every arriving letter keeps long conversations fast.
   const refresh = () => {
     const sessionID = host.enabled() ? host.session() : undefined
-    if (!sessionID) { if (view()) setView(undefined); drawn = ""; return }
+    if (!sessionID) { if (view()) setView(undefined); drawn = current = ""; return }
     const running = ctx.data.session.status(sessionID) === "running"
-    rested = running || sessionID !== current ? 0 : rested + 1
-    current = sessionID
+    const info = ctx.data.session.get(sessionID)
+    const undone = info?.revert?.messageID
+    const place = `${sessionID} ${undone ?? ""}`
+    rested = running || place !== current ? 0 : rested + 1
+    current = place
     if (rested > 12) return // three seconds after the end nothing changes any more
     if (running) setFrame(value => value + 1)
-    const messages = ctx.data.session.message.list(sessionID) as unknown as Message[]
+    // Undone messages stay in the list until the next one is sent, and a queued one stands in it before the agent got it.
+    const waiting = new Set((ctx.data.session.pending.list(sessionID) ?? []).flatMap(item => item.type === "user" ? [item.id as string] : []))
+    const all = ctx.data.session.message.list(sessionID) as unknown as Message[]
+    const end = undone ? all.findIndex(message => message.id === undone) : -1
+    const messages = (end < 0 ? all : all.slice(0, end)).filter(message => !waiting.has(message.id))
+    // OpenCode loads the newest messages first, so in a long turn the user's own may be missing.
     const start = messages.findLastIndex(message => message.type === "user")
-    if (start < 0) return
-    const asked = messages[start]!
-    if (before?.message !== asked.id) { before = { message: asked.id, steps: openSteps(messages.slice(0, start)) }; pictures.clear(); loaded.clear() }
+    const turnID = messages[start]?.id ?? sessionID
+    if (before?.message !== turnID) { before = { message: turnID, steps: openSteps(messages.slice(0, Math.max(0, start))) }; pictures.clear(); loaded.clear() }
     const turn = readTurn(messages.slice(start + 1), running)
     const steps = turn.steps ?? before.steps
-    const state = JSON.stringify([sessionID, running, turn.mood, steps, turn.actions.length, turn.actions.slice(-8), turn.pictures.length])
+    const state = JSON.stringify([place, turnID, running, turn.mood, steps, turn.actions.length, turn.actions.slice(-8), turn.pictures.length])
     if (state === drawn) return
     drawn = state
-    setView({ ...turn, steps, sessionID, running, started: Math.max(asked.time.created, ctx.data.session.get(sessionID)?.time.busy ?? 0), pictures: turn.pictures.map(stable) })
+    const started = Math.max((messages[start] ?? messages[0])?.time.created ?? 0, info?.time.busy ?? 0) || Date.now()
+    setView({ ...turn, steps: steps?.length ? steps : undefined, sessionID, running, started, pictures: turn.pictures.map(stable) })
   }
   const timer = setInterval(refresh, 250)
 
+  /** A screenshot from a browser tool has no name. */
+  const named = (picture: Picture) => picture.name || t("picture", { number: "" }).trim()
   const time = () => { frame(); return elapsed(Date.now() - (view()?.started ?? Date.now())) }
   const spin = () => spinner[frame() % spinner.length]!
   const phrase = (line: Line) => {
@@ -106,16 +116,17 @@ export function liveView(ctx: Plugin.Context, host: Host) {
     const [index, setIndex] = createSignal(first)
     const [failed, setFailed] = createSignal(false)
     const move = (by: number) => { setFailed(false); setIndex(value => (value + by + list.length) % list.length) }
-    const stop = ctx.keymap.layer(() => ({ mode: "modal", priority: 100, commands: [
-      { id: "quality.picture.previous", title: "←", bind: "left", run: () => move(-1) }, { id: "quality.picture.next", title: "→", bind: "right", run: () => move(1) },
-    ] })) as unknown as (() => void) | undefined
     ctx.ui.dialog.show(() => {
+      // Created in here, the keys belong to the dialog and are free again when it closes.
+      ctx.keymap.layer(() => ({ mode: "modal", priority: 100, commands: [
+        { id: "quality.picture.previous", title: "←", bind: "left", run: () => move(-1) }, { id: "quality.picture.next", title: "→", bind: "right", run: () => move(1) },
+      ] }))
       const picture = () => list[index()]!
       const width = () => Math.min(116, screen().width - 2) - 6
       return (
         <box flexDirection="column" paddingX={3} paddingY={1} gap={1}>
           <box flexDirection="row" justifyContent="space-between">
-            <text fg={theme().text.base} wrapMode="none"><b>{clip(picture().name, 50)}</b><Show when={list.length > 1}><span style={{ fg: theme().text.muted }}>  {t("position", { index: String(index() + 1), total: String(list.length) })}</span></Show></text>
+            <text fg={theme().text.base} wrapMode="none"><b>{clip(named(picture()), 50)}</b><Show when={list.length > 1}><span style={{ fg: theme().text.muted }}>  {t("position", { index: String(index() + 1), total: String(list.length) })}</span></Show></text>
             <text fg={theme().text.muted}>esc</text>
           </box>
           <box alignItems="center">
@@ -129,7 +140,7 @@ export function liveView(ctx: Plugin.Context, host: Host) {
           </box>
         </box>
       )
-    }, () => stop?.())
+    })
     ctx.ui.dialog.set({ size: "xlarge", centered: true })
   }
 
@@ -138,7 +149,7 @@ export function liveView(ctx: Plugin.Context, host: Host) {
     return (
       <box flexDirection="column" flexShrink={0} onMouseDown={event => { event.stopPropagation(); event.preventDefault(); props.open() }}>
         <Show when={!failed()}><Drawn source={load(props.sessionID, props.picture)} waiting={theme().background?.raised?.base} width={props.width} height={props.height} failed={() => setFailed(true)} /></Show>
-        <text fg={theme().text.muted} wrapMode="none">{clip(props.picture.name || t("picture", { number: "" }).trim(), props.width)}</text>
+        <text fg={theme().text.muted} wrapMode="none">{clip(named(props.picture), props.width)}</text>
       </box>
     )
   }
@@ -150,7 +161,7 @@ export function liveView(ctx: Plugin.Context, host: Host) {
     // A short answer needs no card, and an answer without any work is on the screen itself; only silence needs a sign of life.
     if (Date.now() - shown.started < (shown.actions.length || shown.steps ? 1500 : shown.mood === "thinking" ? 3000 : Infinity)) return
     // A question or a permission needs the room, and the user's answer is the next thing that happens.
-    return ctx.data.session.form.list(sessionID)?.length || ctx.data.session.permission.list(sessionID)?.length ? undefined : shown
+    return [sessionID, ...ctx.data.session.family(sessionID)].some(id => ctx.data.session.form.list(id)?.length || ctx.data.session.permission.list(id)?.length) ? undefined : shown
   }
   function Working(props: { view: View }) {
     // OpenCode's side panel takes part of a wide screen, so the space is measured.
@@ -206,7 +217,7 @@ export function liveView(ctx: Plugin.Context, host: Host) {
       <Show when={seen(sessionID)}>{list => (
         <box flexDirection="row" flexWrap="wrap" columnGap={1} paddingX={2} paddingBottom={1}>
           <text fg={theme().text.muted}>{t("seen")}</text>
-          <For each={list().slice(-6)}>{picture => <Button context={ctx} action={{ label: clip(picture.name, 24), run: () => { void open(sessionID, list(), list().indexOf(picture)) } }} />}</For>
+          <For each={list().slice(-6)}>{picture => <Button context={ctx} action={{ label: clip(named(picture), 24), run: () => { void open(sessionID, list(), list().indexOf(picture)) } }} />}</For>
         </box>
       )}</Show>
     </>,

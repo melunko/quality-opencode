@@ -22,21 +22,23 @@ opencode plugin add github:melunko/quality-opencode
 | **Zatwierdzanie planu** | Gotowy plan dostaje przyciski: buduj, buduj w nowej rozmowie albo planuj dalej. |
 | **Kolejne kroki** | Po każdej turze: pokaż zmiany, uruchom testy, zrób commit. Opcjonalnie pisze je model AI. |
 | **Lepsze wiadomości** | `Alt+R` przepisuje wiadomość jaśniej. Drugie naciśnięcie przywraca oryginał. |
-| **Ochrona** | Pyta przed komendami, które usuwają pliki, przepisują historię, kasują dane lub coś publikują, i mówi dlaczego. |
+| **Ochrona** | Pyta przed komendami, które usuwają foldery lub wymuszają usunięcie, przepisują historię, wyrzucają zmiany bez commita, kasują dane lub coś publikują, i mówi dlaczego. |
 | **Zdjęcia** | Znaczniki nad wiadomością: kliknij, by powiększyć, `×` usuwa. `Ctrl+V` i `Ctrl+O` dołączają zdjęcia do odpowiedzi na pytanie agenta. |
 | **Na czym skończyliśmy?** | `/recap` streszcza rozmowę, do której wracasz. |
 | **Znane skróty** | `Ctrl+A`, `Home`, `Ctrl+Shift+strzałki` i `Ctrl+Y` jak w innych programach Windows. |
 | **Stan na pasku zadań** | Pracuje, czeka na Ciebie albo błąd: na przycisku Windows Terminala i innych terminali z OSC 9;4. |
 | **Ekran startowy** | Kontynuuj ostatnią rozmowę, poznaj projekt, znajdź problemy, zaplanuj coś. |
 
-Wszystko można wyłączyć w `/quality`. Po polsku i angielsku.
+Każdą część można wyłączyć w `/quality`; F1, `Alt+R` i `/recap` działają tylko, gdy ich użyjesz. Po polsku i angielsku.
 
 ## Warto wiedzieć
 
-- **Ochrona to pas bezpieczeństwa, a nie piaskownica.** Czyta treść komend. Skrypt lub nietypowy zapis może ją ominąć, a gdy pozwolisz OpenCode akceptować wszystko, ustępuje.
+- **Ochrona to pas bezpieczeństwa, a nie piaskownica.** Czyta treść komend. Zwykłe `rm notatki.txt` wykona się bez pytania, skrypt lub nietypowy zapis może ją ominąć, a gdy pozwolisz OpenCode akceptować wszystko, ustępuje.
 - Zmienia tylko „pozwól" na pytanie. Twoje reguły `ask` i `deny` zostają bez zmian.
 - Kroki podaje model. Jeśli ich nie wypisze, zobaczysz trzy ostatnie działania.
 - Korzystają z listy zadań samego OpenCode, `todowrite`, domyślnie wyłączonej w wersji 2.6. Jeśli włączono ją przez `experimental.todo`, zostaje oryginał.
 - Miniatury są ostre w terminalach z grafiką Kitty lub Sixel. W innych są rysowane kolorowymi blokami.
 - Przepisywanie, streszczenie i kroki pisane przez AI wysyłają tekst do modelu, którego już używasz, i kosztują małe dodatkowe zapytanie. Wbudowane kroki są darmowe.
-- Przetestowane na Windows z OpenCode 2.6.7. Linux i macOS nie były jeszcze testowane.
+- Kopiowane zdjęcia działają na Windows. Dołączanie zdjęcia ze schowka do odpowiedzi zależy też od terminala.
+- Przetestowane na Windows 11 z OpenCode 2.6.7. Linux i macOS nie były jeszcze testowane.
+- Zdjęcia, skróty i przepisywanie używają pola wiadomości OpenCode, które nie ma publicznego API dla wtyczek. Przyszłe wydanie może je zepsuć.

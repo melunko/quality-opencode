@@ -45,7 +45,8 @@ export function parseSteps(input: unknown): Step[] | undefined {
     const title = text(item?.content)
     return title && item!.status !== "cancelled" ? [{ title, state: item!.status === "completed" ? "done" : item!.status === "in_progress" ? "active" : "pending" }] : []
   })
-  return steps.length ? steps : undefined
+  // A dropped plan is an empty list, which replaces the old one; nonsense is no list at all.
+  return steps.length || (list.length && list.every(item => item?.status === "cancelled")) ? steps : undefined
 }
 const stepsOf = (part: { type: string }) => isTool(part) && part.name === stepsTool.name && part.state.status !== "error" ? parseSteps(part.state.input) : undefined
 /** The newest list in a conversation, if some of it is still open. */
@@ -126,6 +127,7 @@ export function remind(pace: Map<string, Pace>, sessionID: string, tool: string)
 /** What the model hears back after it updates the list. */
 export function stepsReply(steps: readonly Step[] | undefined): string {
   if (!steps) return "Nothing to show. Send at least one step with a title."
+  if (!steps.length) return "The list is cleared."
   if (steps.every(step => step.state === "done")) return "Shown. All steps are done: finish with a short summary for the user, what changed and how to check it."
   return steps.some(step => step.state === "active") ? "Shown." : "Shown. Mark the step you are working on as in_progress."
 }
