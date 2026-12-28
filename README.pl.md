@@ -3,6 +3,8 @@
 Codzienna wygoda w terminalu [OpenCode](https://opencode.ai). Naciśnij **F1** i zwykłymi słowami wybierz, co chcesz
 zrobić. [English version](README.md)
 
+![Kroki agenta odhaczają się podczas pracy](docs/steps.png)
+
 ## Instalacja
 
 Wymaga OpenCode 2.6 lub nowszego.
@@ -23,7 +25,7 @@ opencode plugin add github:melunko/quality-opencode
 | **Kolejne kroki** | Po każdej turze: pokaż zmiany, uruchom testy, zrób commit. Opcjonalnie pisze je model AI. |
 | **Lepsze wiadomości** | `Alt+R` przepisuje wiadomość jaśniej. Drugie naciśnięcie przywraca oryginał. |
 | **Ochrona** | Pyta przed komendami, które usuwają foldery lub wymuszają usunięcie, przepisują historię, wyrzucają zmiany bez commita, kasują dane lub coś publikują, i mówi dlaczego. |
-| **Zdjęcia** | Znaczniki nad wiadomością: kliknij, by powiększyć, `×` usuwa. `Ctrl+V` i `Ctrl+O` dołączają zdjęcia do odpowiedzi na pytanie agenta. |
+| **Zdjęcia** | Znaczniki nad wiadomością: kliknij, by powiększyć, `×` usuwa. W Windows `Ctrl+V` i `Ctrl+O` dołączają zdjęcia do odpowiedzi na pytanie agenta. |
 | **Na czym skończyliśmy?** | `/recap` streszcza rozmowę, do której wracasz. |
 | **Znane skróty** | `Ctrl+A`, `Home`, `Ctrl+Shift+strzałki` i `Ctrl+Y` jak w innych programach Windows. |
 | **Stan na pasku zadań** | Pracuje, czeka na Ciebie albo błąd: na przycisku Windows Terminala i innych terminali z OSC 9;4. |
@@ -34,6 +36,10 @@ opencode plugin add github:melunko/quality-opencode
 
 Każdą część można wyłączyć w `/quality`; F1, `Alt+R` i `/recap` działają tylko, gdy ich użyjesz. Po polsku i angielsku.
 
+![F1: jedno proste menu](docs/menu.png)
+
+![Kolejne kroki po turze](docs/next.png)
+
 ## Warto wiedzieć
 
 - **Ochrona to pas bezpieczeństwa, a nie piaskownica.** Czyta treść komend. Zwykłe `rm notatki.txt` wykona się bez pytania, skrypt lub nietypowy zapis może ją ominąć, a gdy pozwolisz OpenCode akceptować wszystko, ustępuje.
@@ -42,8 +48,9 @@ Każdą część można wyłączyć w `/quality`; F1, `Alt+R` i `/recap` działa
 - Kroki podaje model. Jeśli ich nie wypisze, zobaczysz trzy ostatnie działania.
 - Korzystają z listy zadań samego OpenCode, `todowrite`, domyślnie wyłączonej w wersji 2.6. Jeśli włączono ją przez `experimental.todo`, zostaje oryginał.
 - Miniatury są ostre w terminalach z grafiką Kitty lub Sixel. W innych są rysowane kolorowymi blokami.
-- Przepisywanie, streszczenie i kroki pisane przez AI wysyłają tekst do modelu, którego już używasz, i kosztują małe dodatkowe zapytanie. Wbudowane kroki są darmowe.
-- Do startu z paska adresu nazwa `opencode.exe` jest rejestrowana dla Twojego użytkownika Windows (App Paths w rejestrze, bez uprawnień administratora). Wyłączenie w `/quality` usuwa wpis, a wpis innego programu zostaje nietknięty.
+- Przepisywanie, streszczenie i kroki pisane przez AI wysyłają tekst do modelu, którego już używasz, za każdym razem jednym dodatkowym zapytaniem. Streszczenie czyta całą rozmowę, więc przy długiej kosztuje więcej. Wbudowane kolejne kroki są darmowe.
+- Pytania i kroki są od początku włączone. Dodają do zapytań agenta krótkie instrukcje i kilka wywołań, więc zużywa trochę więcej tokenów.
+- Do startu z paska adresu nazwa `opencode.exe` jest rejestrowana dla Twojego użytkownika Windows (App Paths w rejestrze, bez uprawnień administratora). Wyłączenie w `/quality` usuwa wpis, więc zrób to przed odinstalowaniem wtyczki. Wpis innego programu zostaje nietknięty.
 - Kopiowane zdjęcia działają na Windows. Dołączanie zdjęcia ze schowka do odpowiedzi zależy też od terminala.
 - Przetestowane na Windows 11 z OpenCode 2.6.7. Linux i macOS nie były jeszcze testowane.
 - Zdjęcia, skróty i przepisywanie używają pola wiadomości OpenCode, a szerokie okna i ID modeli jego okien dialogowych. Nie mają one publicznego API dla wtyczek. Przyszłe wydanie może je zepsuć.

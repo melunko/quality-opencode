@@ -28,7 +28,7 @@ export default Plugin.define({
     const rpc = ctx.client.rpc(QualityRPC)
     const [settings, setSettings] = createSignal<Settings>(defaults)
     const sync = async (change?: Partial<Settings>) => { setSettings(normalize((await rpc.settings(change ? { change } : {}, { location: location() }) as { settings: unknown }).settings)) }
-    await sync().catch(() => {}) // An older server keeps the defaults; the first change reports the problem.
+    const synced = await sync().then(() => true, () => false) // An older server keeps the defaults; the first change reports the problem.
     const t = (key: Key, values?: Record<string, string>) => translator(locale(settings().ui))(key, values)
     const notify = (message: string, variant: "info" | "success" | "warning" | "error" = "info") => ctx.ui.toast.show({ title: t("title"), message, variant, duration: 4000 })
     const guard = (run: () => unknown) => () => { void Promise.resolve().then(run).catch(error => notify(`${t("failed")}${error?.message ? `: ${error.message}` : ""}`, "error")) }
@@ -139,7 +139,7 @@ export default Plugin.define({
       }
     }
 
-    if (settings().explorer) void registerName(true).catch(() => {})
+    if (synced && settings().explorer) void registerName(true).catch(() => {})
     const live = liveView(ctx, { enabled: () => settings().live, wide: () => settings().wide, session, t })
 
     // After a turn: a finished plan gets buttons, everything else gets next steps

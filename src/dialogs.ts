@@ -79,6 +79,7 @@ export function dialogs(ctx: Context, options: { wide: () => boolean; modelIds: 
     }
     input.on("input", () => {
       clearTimeout(timer)
+      if (input.value !== wanted?.query) wanted = undefined // now they look for something else
       const pasted = input.value.length - before.length > 3
       before = input.value
       if (pasted) search()

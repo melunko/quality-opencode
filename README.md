@@ -3,6 +3,8 @@
 Everyday comfort for the [OpenCode](https://opencode.ai) terminal. Press **F1** and pick what you want to do in plain
 words. [Wersja polska](README.pl.md)
 
+![The agent's steps are ticked off while it works](docs/steps.png)
+
 ## Install
 
 Requires OpenCode 2.6 or newer.
@@ -23,7 +25,7 @@ opencode plugin add github:melunko/quality-opencode
 | **Next steps** | After a turn: show the changes, run the tests, commit. Optionally written by the AI model. |
 | **Better prompts** | `Alt+R` rewrites your message clearly. Press it again to get the original back. |
 | **Safety net** | Asks before commands that delete folders or force a deletion, rewrite history, throw away uncommitted work, drop data or publish, and says why. |
-| **Pictures** | Chips above the message: click to enlarge, `×` to remove. `Ctrl+V` and `Ctrl+O` attach pictures to an answer when the agent asks something. |
+| **Pictures** | Chips above the message: click to enlarge, `×` to remove. On Windows `Ctrl+V` and `Ctrl+O` attach pictures to an answer when the agent asks something. |
 | **Where were we?** | `/recap` sums up a conversation you come back to. |
 | **Familiar keys** | `Ctrl+A`, `Home`, `Ctrl+Shift+arrows` and `Ctrl+Y` as in other Windows programs. |
 | **Taskbar status** | Working, waiting for you, or failed, on the taskbar button in Windows Terminal and other terminals with OSC 9;4. |
@@ -34,6 +36,10 @@ opencode plugin add github:melunko/quality-opencode
 
 Each part can be switched off in `/quality`; F1, `Alt+R` and `/recap` only act when you call them. English and Polish.
 
+![F1: one plain menu](docs/menu.png)
+
+![Next steps after a turn](docs/next.png)
+
 ## Good to know
 
 - **The safety net is a seat belt, not a sandbox.** It reads the text of shell commands. A plain `rm notes.txt` runs without a question, a script or an unusual spelling can get past it, and it steps aside when you let OpenCode accept every request.
@@ -42,8 +48,9 @@ Each part can be switched off in `/quality`; F1, `Alt+R` and `/recap` only act w
 - The steps come from the model. If it does not list any, you see its last three actions instead.
 - They use OpenCode's own checklist tool, `todowrite`, which is switched off by default in 2.6. If you switched it on with `experimental.todo`, the original stays.
 - Thumbnails are sharp in terminals with Kitty or Sixel graphics. Elsewhere they are drawn with coloured blocks.
-- Rewriting, recap and AI-written next steps send text to the model you already use and cost a small extra request. The built-in next steps are free.
-- To start from the address bar, the name `opencode.exe` is registered for your Windows user (App Paths in the registry, no administrator rights). Switching it off in `/quality` removes the entry; an entry of another program is left alone.
+- Rewriting, recap and AI-written next steps send text to the model you already use, one extra request each. A recap reads the whole conversation, so a long one costs more. The built-in next steps are free.
+- Questions and steps are on from the start. They add short instructions to the agent's requests and a few calls to its work, so it uses slightly more tokens.
+- To start from the address bar, the name `opencode.exe` is registered for your Windows user (App Paths in the registry, no administrator rights). Switching it off in `/quality` removes the entry, so do that before you uninstall the plugin; an entry of another program is left alone.
 - Copied pictures work on Windows. Attaching a picture from the clipboard to an answer also depends on your terminal.
 - It is tested on Windows 11 with OpenCode 2.6.7. Linux and macOS have not been tested yet.
 - Pictures, shortcuts and rewriting use OpenCode's message field, and wide windows and model IDs its dialogs. Neither has a public plugin API. A future release can break them.

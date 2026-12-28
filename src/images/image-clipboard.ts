@@ -37,7 +37,7 @@ export class ImageClipboard {
           value => input.getClipboardText?.(value) ?? value, imageMarks(input))
         if (!packet || normalize(packet.text) !== normalize(text)) return plain()
         // Capture the packet synchronously, before selection/focus or draft changes.
-        return this.writeNext(() => this.transport.write(packet))
+        return this.writeNext(() => this.transport.write(packet)).catch(plain)
       }
       const wrappedRead = async () => {
         if (this.closed) return read.call(clipboard)

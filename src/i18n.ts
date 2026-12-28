@@ -7,7 +7,7 @@ const en = {
   improve: "Improve my message", planFirst: "Plan first, build later", changes: "Show what changed", stop: "Keep this running in the background",
   model: "Change the AI model", connect: "Connect an account", theme: "Change the colours", quality: "Quality settings", allKeys: "Everything else",
   // Home
-  goOn: "Continue", goOnHint: "Last conversation", explain: "Get to know it", explainHint: "What is this project?", bugs: "Find problems", bugsHint: "Check for bugs", plan: "Plan something", planHint: "Think before building", more: "F1 shows everything you can do",
+  goOn: "Continue", goOnHint: "Last conversation", explain: "Get to know it", explainHint: "What does it do?", bugs: "Find problems", bugsHint: "Check for bugs", plan: "Plan something", planHint: "Think it through", more: "F1 shows everything you can do",
   explainText: "Explain this project in plain words: what it does, how it is built and where to start reading.", bugsText: "Look for real bugs in this project. List the most important ones with the file and why each matters. Do not change anything yet.", planText: "I want to build: ",
   // Plan
   planReady: "The plan is ready", planQuestion: "What next?", build: "Build it", buildFresh: "Build in a new conversation", keep: "Keep planning", planChanged: "The conversation moved on, so the plan was not started.", clearField: "Send or clear your message first.", planStarted: "Building has started.",
