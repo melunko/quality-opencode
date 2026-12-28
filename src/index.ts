@@ -47,17 +47,17 @@ export default Plugin.define({
       ours = !editor.get(stepsTool.name)
       if (ours) editor.add({ ...stepsTool, options: { codemode: false }, execute: async input => ({ content: stepsReply(parseSteps(input)) }) })
     })
-    // Only ever turns "allow" into a question. Rules that ask or deny stay as the user wrote them.
+    // Turns "allow" into a question. A rule that denies stays, one that asks anyway gets the reason added.
     // OpenCode asks about each part of a pipeline by itself, so the whole line is judged when the call begins.
     const risky = new Map<string, Danger>()
     await ctx.permission.hook("evaluate", async event => {
-      if (event.effect !== "allow" || event.action !== "shell") return
-      const found = (event.source && risky.get(event.source.id)) ?? event.resources.map(danger).find(Boolean)
+      if (event.effect === "deny" || event.action !== "shell") return
+      const found = (event.source && risky.get(event.source.id)) ?? event.resources.map(resource => danger(resource)).find(Boolean)
       if (!found) return
       await load()
       if (!settings.guard) return
       event.effect = "ask"
-      event.message = translator(locale(settings.ui))(`danger.${found}`)
+      event.message ??= translator(locale(settings.ui))(`danger.${found}`)
     })
     // Pictures attached to an answer wait in memory and join the result of that one question.
     const pictures = new QuestionImages()

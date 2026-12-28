@@ -111,6 +111,7 @@ export default Plugin.define({
     }
     async function preferences() {
       let last: keyof Settings | undefined
+      await sync().catch(() => {}) // another window may have changed them
       while (!disposed) {
         const current = settings()
         const yes = (value: boolean) => value ? t("on") : t("off")
@@ -246,7 +247,7 @@ export default Plugin.define({
       ctx.ui.slot({ prepend: "home.footer", render: () => <Show when={settings().home && ctx.renderer.terminalHeight >= 26}><Cards context={ctx} cards={cards()} columns={22} footer={t("more")} /></Show> }),
       // OpenCode passes the reason on, but its permission box does not show it.
       ctx.ui.slot({ append: "session.composer.top", render: props => (
-        <Show when={settings().guard ? risk(props.sessionID) : undefined}>{reason => <Warning context={ctx} text={reason()} />}</Show>
+        <Show when={risk(props.sessionID)}>{reason => <Warning context={ctx} text={reason()} />}</Show>
       ) }),
       ctx.ui.slot({ append: "session.composer.top", render: props => (
         <Show when={offer()?.sessionID === props.sessionID ? offer() : undefined}>{current => (
