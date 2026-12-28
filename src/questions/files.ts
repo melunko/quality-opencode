@@ -3,6 +3,7 @@ import { open } from "node:fs/promises"
 import path from "node:path"
 import { randomUUID } from "node:crypto"
 import { MAX_IMAGE_BYTES, validateImage, type ImageInput } from "./images.ts"
+import { powershell } from "../system.ts"
 
 // Constant script, never interpolated with filenames or user text.
 const picker = `
@@ -22,7 +23,7 @@ try {
 
 export function pickImages(signal: AbortSignal): Promise<string[]> {
   return new Promise((resolve, reject) => {
-    execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-STA", "-Command", picker],
+    execFile(powershell, ["-NoProfile", "-NonInteractive", "-STA", "-Command", picker],
       { windowsHide: true, signal, encoding: "utf8", maxBuffer: 256 * 1024 }, (error, stdout) => {
         if (error) { reject(error); return }
         try {

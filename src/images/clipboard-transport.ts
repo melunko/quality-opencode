@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { MAX_CLIPBOARD_BYTES, parseRichPrompt, type RichPrompt } from "./rich-prompt.ts"
+import { powershell } from "../system.ts"
 
 export interface ClipboardTransport {
   read(): Promise<RichPrompt | undefined>
@@ -15,7 +16,7 @@ export class WindowsClipboard implements ClipboardTransport {
   private async run(mode: "read" | "write", input = "") {
     if (this.controller.signal.aborted) throw new Error("Clipboard plugin closed")
     return new Promise<string>((resolve, reject) => {
-      const child = spawn("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File", fileURLToPath(new URL("./clipboard.ps1", import.meta.url)), mode], {
+      const child = spawn(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File", fileURLToPath(new URL("./clipboard.ps1", import.meta.url)), mode], {
         windowsHide: true, stdio: ["pipe", "pipe", "pipe"], signal: this.controller.signal,
       })
       const chunks: Buffer[] = []

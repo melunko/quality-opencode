@@ -27,6 +27,7 @@ opencode plugin add github:melunko/quality-opencode
 | **Na czym skończyliśmy?** | `/recap` streszcza rozmowę, do której wracasz. |
 | **Znane skróty** | `Ctrl+A`, `Home`, `Ctrl+Shift+strzałki` i `Ctrl+Y` jak w innych programach Windows. |
 | **Stan na pasku zadań** | Pracuje, czeka na Ciebie albo błąd: na przycisku Windows Terminala i innych terminali z OSC 9;4. |
+| **Start z Eksploratora** | Wpisz `opencode` w pasku adresu dowolnego folderu, a otworzy się właśnie tam, nawet gdy w folderze leży skrót OpenCode. Tylko Windows. |
 | **Ekran startowy** | Kontynuuj ostatnią rozmowę, poznaj projekt, znajdź problemy, zaplanuj coś. |
 
 Każdą część można wyłączyć w `/quality`; F1, `Alt+R` i `/recap` działają tylko, gdy ich użyjesz. Po polsku i angielsku.
@@ -39,6 +40,7 @@ Każdą część można wyłączyć w `/quality`; F1, `Alt+R` i `/recap` działa
 - Korzystają z listy zadań samego OpenCode, `todowrite`, domyślnie wyłączonej w wersji 2.6. Jeśli włączono ją przez `experimental.todo`, zostaje oryginał.
 - Miniatury są ostre w terminalach z grafiką Kitty lub Sixel. W innych są rysowane kolorowymi blokami.
 - Przepisywanie, streszczenie i kroki pisane przez AI wysyłają tekst do modelu, którego już używasz, i kosztują małe dodatkowe zapytanie. Wbudowane kroki są darmowe.
+- Do startu z paska adresu nazwa `opencode.exe` jest rejestrowana dla Twojego użytkownika Windows (App Paths w rejestrze, bez uprawnień administratora). Wyłączenie w `/quality` usuwa wpis, a wpis innego programu zostaje nietknięty.
 - Kopiowane zdjęcia działają na Windows. Dołączanie zdjęcia ze schowka do odpowiedzi zależy też od terminala.
 - Przetestowane na Windows 11 z OpenCode 2.6.7. Linux i macOS nie były jeszcze testowane.
 - Zdjęcia, skróty i przepisywanie używają pola wiadomości OpenCode, które nie ma publicznego API dla wtyczek. Przyszłe wydanie może je zepsuć.

@@ -27,6 +27,7 @@ opencode plugin add github:melunko/quality-opencode
 | **Where were we?** | `/recap` sums up a conversation you come back to. |
 | **Familiar keys** | `Ctrl+A`, `Home`, `Ctrl+Shift+arrows` and `Ctrl+Y` as in other Windows programs. |
 | **Taskbar status** | Working, waiting for you, or failed, on the taskbar button in Windows Terminal and other terminals with OSC 9;4. |
+| **Start from File Explorer** | Type `opencode` into the address bar of any folder and it opens right there, even when an OpenCode shortcut lies in that folder. Windows only. |
 | **Start screen** | Continue the last conversation, get to know the project, find problems, plan something. |
 
 Each part can be switched off in `/quality`; F1, `Alt+R` and `/recap` only act when you call them. English and Polish.
@@ -39,6 +40,7 @@ Each part can be switched off in `/quality`; F1, `Alt+R` and `/recap` only act w
 - They use OpenCode's own checklist tool, `todowrite`, which is switched off by default in 2.6. If you switched it on with `experimental.todo`, the original stays.
 - Thumbnails are sharp in terminals with Kitty or Sixel graphics. Elsewhere they are drawn with coloured blocks.
 - Rewriting, recap and AI-written next steps send text to the model you already use and cost a small extra request. The built-in next steps are free.
+- To start from the address bar, the name `opencode.exe` is registered for your Windows user (App Paths in the registry, no administrator rights). Switching it off in `/quality` removes the entry; an entry of another program is left alone.
 - Copied pictures work on Windows. Attaching a picture from the clipboard to an answer also depends on your terminal.
 - It is tested on Windows 11 with OpenCode 2.6.7. Linux and macOS have not been tested yet.
 - Pictures, shortcuts and rewriting use OpenCode's message field, which has no public plugin API. A future release can break them.

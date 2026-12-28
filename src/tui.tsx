@@ -10,6 +10,7 @@ import { ImageClipboard } from "./images/image-clipboard.ts"
 import { nativeContexts } from "./images/native-prompt.ts"
 import { NativePreview } from "./images/preview.ts"
 import { ImageClicks, imageMarks, removeImage } from "./images/prompt.ts"
+import { registerName } from "./explorer.ts"
 import { liveView } from "./live-view.tsx"
 import { openSteps, type Message } from "./live.ts"
 import { progressOf, showProgress } from "./progress.ts"
@@ -119,16 +120,24 @@ export default Plugin.define({
         const key: keyof Settings | undefined = await select<keyof Settings>(t("settings"), [
           { title: t("ask"), value: "ask", footer: names.ask[current.ask] }, { title: t("live"), value: "live", footer: yes(current.live) }, { title: t("planCard"), value: "plan", footer: yes(current.plan) },
           { title: t("nextSteps"), value: "next", footer: names.next[current.next] }, { title: t("guard"), value: "guard", footer: yes(current.guard) },
-          { title: t("home"), value: "home", footer: yes(current.home) }, { title: t("images"), value: "images", footer: yes(current.images) }, { title: t("typing"), value: "typing", footer: yes(current.typing) }, { title: t("taskbar"), value: "taskbar", footer: yes(current.taskbar) }, { title: t("ui"), value: "ui", footer: names.ui[current.ui] },
+          { title: t("home"), value: "home", footer: yes(current.home) }, { title: t("images"), value: "images", footer: yes(current.images) }, { title: t("typing"), value: "typing", footer: yes(current.typing) }, { title: t("taskbar"), value: "taskbar", footer: yes(current.taskbar) },
+          ...(process.platform === "win32" ? [{ title: t("explorer"), value: "explorer" as const, footer: yes(current.explorer) }] : []), { title: t("ui"), value: "ui", footer: names.ui[current.ui] },
         ], last)
         if (!key) return
         last = key
         if (key === "plan" || key === "live" || key === "guard" || key === "home" || key === "images" || key === "typing" || key === "taskbar") { await sync({ [key]: !current[key] }); continue }
+        if (key === "explorer") {
+          await registerName(!current.explorer, true)
+          await sync({ explorer: !current.explorer })
+          if (settings().explorer) notify(t("explorerOn"), "success")
+          continue
+        }
         const value = await select<string>(t(key === "next" ? "nextSteps" : key), Object.entries(names[key]).map(([value, title]) => ({ title, value, description: value === "ai" ? t("nextAiHint") : undefined })), current[key])
         if (value) await sync({ [key]: value })
       }
     }
 
+    if (settings().explorer) void registerName(true).catch(() => {})
     const live = liveView(ctx, { enabled: () => settings().live, session, t })
 
     // After a turn: a finished plan gets buttons, everything else gets next steps
