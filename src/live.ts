@@ -1,4 +1,6 @@
 /** What the agent is doing, read from the messages of the conversation. Nothing here knows about the screen. */
+import { stepsReminder, stepsTool, updateReminder } from "./prompts.ts"
+
 export interface Step { title: string; state: "pending" | "active" | "done" }
 export type Verb = "look" | "read" | "find" | "search" | "change" | "write" | "run" | "page" | "web" | "ask" | "skill" | "delegate" | "draw" | "browser" | "tool"
 export interface Action { id: string; verb: Verb; what: string; state: "running" | "done" | "failed" }
@@ -37,15 +39,15 @@ function describe(name: string, input: Input): { verb: Verb; what: string } {
   }
 }
 export function parseSteps(input: unknown): Step[] | undefined {
-  const list = (input as { steps?: unknown } | null)?.steps
+  const list = (input as { todos?: unknown } | null)?.todos
   if (!Array.isArray(list)) return
-  const steps = list.flatMap((item: Partial<Step> | null): Step[] => {
-    const title = text(item?.title)
-    return title ? [{ title, state: item!.state === "done" || item!.state === "active" ? item!.state : "pending" }] : []
+  const steps = list.flatMap((item: { content?: unknown; status?: unknown } | null): Step[] => {
+    const title = text(item?.content)
+    return title && item!.status !== "cancelled" ? [{ title, state: item!.status === "completed" ? "done" : item!.status === "in_progress" ? "active" : "pending" }] : []
   })
   return steps.length ? steps : undefined
 }
-const stepsOf = (part: { type: string }) => isTool(part) && part.name === "steps" && part.state.status !== "error" ? parseSteps(part.state.input) : undefined
+const stepsOf = (part: { type: string }) => isTool(part) && part.name === stepsTool.name && part.state.status !== "error" ? parseSteps(part.state.input) : undefined
 /** The newest list in a conversation, if some of it is still open. */
 export function openSteps(messages: readonly Message[]): Step[] | undefined {
   for (let index = messages.length - 1; index >= 0; index--) for (const part of [...messages[index]!.content ?? []].reverse()) {
@@ -58,7 +60,7 @@ export function readTurn(messages: readonly Message[], running: boolean): Turn {
   const turn: Turn = { actions: [], pictures: [] }
   for (const message of messages) for (const part of message.content ?? []) {
     if (!isTool(part)) continue
-    if (part.name === "steps") { turn.steps = stepsOf(part) ?? turn.steps; continue }
+    if (part.name === stepsTool.name) { turn.steps = stepsOf(part) ?? turn.steps; continue }
     const { status, input, content = [] } = part.state
     // Until the model has written a whole call, OpenCode only tells which tool it is for.
     const known = (typeof input === "object" && input || {}) as Input
@@ -104,9 +106,26 @@ export function elapsed(milliseconds: number): string {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000))
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }
+/** Calls since the model last sent its list, and the number at which it is reminded. */
+export interface Pace { calls: number; remindAt: number }
+/** What to add to the result of a call, so that the list the user sees stays true. */
+export function remind(pace: Map<string, Pace>, sessionID: string, tool: string): string | undefined {
+  if (tool === stepsTool.name) { pace.set(sessionID, { calls: 0, remindAt: 3 }); return }
+  const changes = tool === "edit" || tool === "write" || tool === "patch"
+  const known = pace.get(sessionID)
+  if (!known) {
+    if (!changes) return
+    pace.set(sessionID, { calls: 0, remindAt: Infinity })
+    return stepsReminder
+  }
+  // OpenCode prints what a command returns, but not what these return.
+  if (++known.calls < known.remindAt || !(changes || tool === "read" || tool === "glob" || tool === "grep")) return
+  known.remindAt = known.calls * 3
+  return updateReminder
+}
 /** What the model hears back after it updates the list. */
 export function stepsReply(steps: readonly Step[] | undefined): string {
   if (!steps) return "Nothing to show. Send at least one step with a title."
   if (steps.every(step => step.state === "done")) return "Shown. All steps are done: finish with a short summary for the user, what changed and how to check it."
-  return steps.some(step => step.state === "active") ? "Shown." : "Shown. Mark the step you are working on as active."
+  return steps.some(step => step.state === "active") ? "Shown." : "Shown. Mark the step you are working on as in_progress."
 }

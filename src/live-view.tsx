@@ -146,7 +146,9 @@ export function liveView(ctx: Plugin.Context, host: Host) {
   const busy = (sessionID: string) => {
     const shown = view()
     frame()
-    if (!shown?.running || shown.sessionID !== sessionID || !(shown.actions.length || shown.steps) || Date.now() - shown.started < 1500) return
+    if (!shown?.running || shown.sessionID !== sessionID) return
+    // A short answer needs no card, and an answer without any work is on the screen itself; only silence needs a sign of life.
+    if (Date.now() - shown.started < (shown.actions.length || shown.steps ? 1500 : shown.mood === "thinking" ? 3000 : Infinity)) return
     // A question or a permission needs the room, and the user's answer is the next thing that happens.
     return ctx.data.session.form.list(sessionID)?.length || ctx.data.session.permission.list(sessionID)?.length ? undefined : shown
   }
@@ -157,13 +159,16 @@ export function liveView(ctx: Plugin.Context, host: Host) {
     // One picture always stands beside the text when there is room; more of them only while every step still fits on its line.
     const tall = () => screen().height >= 40
     const thumbnail = () => tall() ? { width: 28, height: 8 } : { width: 20, height: 5 }
-    const longest = () => Math.max(40, ...(props.view.steps ?? []).map(step => step.title.length + 2))
+    // OpenCode's side panel lists all the steps itself, so next to it the current one is enough.
+    const panel = () => screen().width - space() > 20
+    const listed = () => (props.view.steps ?? []).filter(step => !panel() || step.state === "active")
+    const longest = () => Math.max(40, ...listed().map(step => step.title.length + 2))
     const beside = (text: number) => Math.floor((space() - 4 - text) / (thumbnail().width + 2))
     const count = () => screen().height < 26 ? 0 : Math.max(0, Math.min(3, props.view.pictures.length, Math.max(Math.min(1, beside(36)), beside(longest()))))
     const width = () => space() - 4 - count() * (thumbnail().width + 2)
     const steps = () => props.view.steps
     const room = () => Math.max(3, Math.floor((tall() ? 8 : screen().height >= 26 ? 5 : 3) / Math.ceil(longest() / width())))
-    const window = createMemo(() => visibleSteps(steps() ?? [], room()))
+    const window = createMemo(() => visibleSteps(listed(), room()))
     const lines = createMemo(() => trail(props.view.actions, steps() ? 1 : 3))
     const latest = () => lines().at(-1)
     const now = () => props.view.mood ? t(props.view.mood) : latest() ? phrase(latest()!) : t("thinking")
@@ -181,6 +186,7 @@ export function liveView(ctx: Plugin.Context, host: Host) {
               <Row mark={step.state === "done" ? "✓" : step.state === "active" ? spin() : "○"} color={step.state === "done" ? "good" : step.state === "active" ? "accent" : "muted"} text={step.title} width={width()} strong={step.state === "active"} wrap />
               <Show when={step.state === "active"}><Row mark="└" color="muted" text={now()} width={width()} indent /></Show>
             </>}</For>
+            <Show when={done() < steps()!.length && !steps()!.some(step => step.state === "active")}><Row mark={spin()} color="accent" text={now()} width={width()} strong /></Show>
             <Show when={window().after > 0}><Row mark="○" color="muted" text={t("hiddenLeft", { count: String(window().after) })} width={width()} /></Show>
           </Show>
         </box>

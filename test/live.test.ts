@@ -1,16 +1,19 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { clip, elapsed, openSteps, parseSteps, pictureBytes, readTurn, trail, visibleSteps, type Message, type Step } from "../src/live.ts"
+import { clip, elapsed, openSteps, parseSteps, pictureBytes, readTurn, remind, trail, visibleSteps, type Message, type Pace, type Step } from "../src/live.ts"
 
 const tool = (id: string, name: string, status: string, input: unknown, content: unknown[] = []) => ({ type: "tool", id, name, state: { status, input, content } })
 const answer = (...content: unknown[]) => ({ id: "m", type: "assistant", time: { created: 1 }, content }) as Message
 const picture = { type: "file", mime: "image/png", name: "C:\\work\\tab1.png", uri: "data:image/png;base64," }
-const list = (...states: Step["state"][]) => ({ steps: states.map((state, index) => ({ title: `Step ${index + 1}`, state })) })
+const list = (...states: Step["state"][]) => ({
+  steps: states.map((state, index) => ({ title: `Step ${index + 1}`, state })),
+  todos: states.map((state, index) => ({ content: `Step ${index + 1}`, status: { done: "completed", active: "in_progress", pending: "pending" }[state] })),
+})
 
 test("a turn is read as steps, actions and pictures", () => {
   const turn = readTurn([answer(
     tool("1", "read", "completed", { path: "C:\\work\\tab1.png" }, [{ type: "text", text: "ok" }, picture]),
-    tool("2", "steps", "completed", list("done", "active")),
+    tool("2", "todowrite", "completed", list("done", "active")),
     tool("3", "read", "completed", { path: "src/a.ts" }), tool("4", "read", "completed", { path: "src/b.ts" }),
     tool("5", "shell", "error", { command: "npm test" }),
     tool("6", "shell", "completed", { command: "python -c \"\nimport os\nprint(1)\"" }),
@@ -31,12 +34,12 @@ test("a call that was cut off by the user is not shown as running", () => {
 })
 test("lists from models are read with care", () => {
   assert.equal(parseSteps(undefined), undefined)
-  assert.equal(parseSteps({ steps: "all" }), undefined)
-  assert.equal(parseSteps({ steps: [null, { title: " " }] }), undefined)
-  assert.deepEqual(parseSteps({ steps: [{ title: "Add  the\nprices", state: "doing" }] }), [{ title: "Add the prices", state: "pending" }])
+  assert.equal(parseSteps({ todos: "all" }), undefined)
+  assert.equal(parseSteps({ todos: [null, { content: " " }] }), undefined)
+  assert.deepEqual(parseSteps({ todos: [{ content: "Add  the\nprices", status: "doing" }, { content: "Old idea", status: "cancelled" }] }), [{ title: "Add the prices", state: "pending" }])
 })
 test("only an unfinished list is carried over to the next message", () => {
-  const open = answer(tool("1", "steps", "completed", list("done", "pending"))), closed = answer(tool("2", "steps", "completed", list("done", "done")))
+  const open = answer(tool("1", "todowrite", "completed", list("done", "pending"))), closed = answer(tool("2", "todowrite", "completed", list("done", "done")))
   assert.deepEqual(openSteps([closed, open]), list("done", "pending").steps)
   assert.equal(openSteps([open, closed]), undefined)
 })
@@ -56,4 +59,11 @@ test("short texts for narrow windows", () => {
   assert.equal(clip("zażółć gęślą", 7), "zażółć…")
   assert.equal(elapsed(59_900), "59 s")
   assert.equal(elapsed(125_000), "2:05")
+})
+test("the model is reminded when its list is missing or stands still, but not by a command the user can read", () => {
+  const pace = new Map<string, Pace>()
+  const calls = (...tools: string[]) => tools.map(tool => remind(pace, "s", tool) ? "!" : ".").join("")
+  assert.equal(calls("read", "shell", "write", "write", "read", "read", "read"), "..!....") // once, then it may go on without
+  assert.equal(calls("todowrite", "write", "write", "shell", "grep", "read", "read"), "....!..")
+  assert.equal(calls("todowrite", "write", "write", "todowrite", "read", "read"), "......")
 })

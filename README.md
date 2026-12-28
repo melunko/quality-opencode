@@ -15,7 +15,7 @@ opencode plugin add github:melunko/quality-opencode
 
 | | |
 | --- | --- |
-| **See what it does** | While the agent works, its steps are ticked off above the message field, together with what it is doing right now. |
+| **See what it does** | While the agent works, its steps are ticked off above the message field, together with what it is doing right now. In a wide window they are also listed in OpenCode's side panel. |
 | **See what it sees** | Pictures the agent looks at appear as thumbnails. Click one to enlarge it, `←` `→` to browse, also when the work is done. |
 | **F1: one plain menu** | "Undo the last message and its changes" instead of a list of commands. Shows the real shortcut next to each action. |
 | **It asks instead of guessing** | When a missing detail would change the result, the agent first asks up to three short questions with ready answers. |
@@ -36,6 +36,7 @@ Everything can be switched off in `/quality`. English and Polish.
 - **The safety net is a seat belt, not a sandbox.** It reads the text of shell commands. A script or an unusual spelling can get past it, and it steps aside when you let OpenCode accept every request.
 - It only ever turns "allow" into a question. Your own `ask` and `deny` rules stay as they are.
 - The steps come from the model. If it does not list any, you see its last three actions instead.
+- They use OpenCode's own checklist tool, `todowrite`, which is switched off by default in 2.6. If you switched it on with `experimental.todo`, the original stays.
 - Thumbnails are sharp in terminals with Kitty or Sixel graphics. Elsewhere they are drawn with coloured blocks.
 - Rewriting, recap and AI-written next steps send text to the model you already use and cost a small extra request. The built-in next steps are free.
 - Copied pictures work on Windows. Attaching a picture from the clipboard to an answer also depends on your terminal.
