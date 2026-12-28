@@ -1,0 +1,48 @@
+# Quality OpenCode
+
+Everyday comfort for the [OpenCode](https://opencode.ai) terminal. Press **F1** and pick what you want to do in plain
+words. [Wersja polska](README.pl.md)
+
+## Install
+
+Requires OpenCode 2.6 or newer.
+
+```sh
+opencode plugin add github:melunko/quality-opencode
+```
+
+## What it does
+
+| | |
+| --- | --- |
+| **F1: one plain menu** | "Undo the last message and its changes" instead of a list of commands. Shows the real shortcut next to each action. |
+| **It asks instead of guessing** | When a missing detail would change the result, the agent first asks up to three short questions with ready answers. |
+| **Plan approval** | A finished plan gets buttons: build it, build it in a new conversation, or keep planning. |
+| **Next steps** | After a turn: show the changes, run the tests, commit. Optionally written by the AI model. |
+| **Better prompts** | `Alt+R` rewrites your message clearly. Press it again to get the original back. |
+| **Safety net** | Asks before commands that delete files, rewrite history, drop data or publish, and says why. |
+| **Pictures** | Chips above the message: click to enlarge, `×` to remove. `Ctrl+V` and `Ctrl+O` attach pictures to an answer when the agent asks something. |
+| **Where were we?** | `/recap` sums up a conversation you come back to. |
+| **Familiar keys** | `Ctrl+A`, `Home`, `Ctrl+Shift+arrows` and `Ctrl+Y` as in other Windows programs. |
+| **Taskbar status** | Working, waiting for you, or failed, on the taskbar button in Windows Terminal and other terminals with OSC 9;4. |
+| **Start screen** | Continue the last conversation, get to know the project, find problems, plan something. |
+
+Everything can be switched off in `/quality`. English and Polish.
+
+## Good to know
+
+- **The safety net is a seat belt, not a sandbox.** It reads the text of shell commands. A script or an unusual spelling can get past it, and it steps aside when you let OpenCode accept every request.
+- It only ever turns "allow" into a question. Your own `ask` and `deny` rules stay as they are.
+- Rewriting, recap and AI-written next steps send text to the model you already use and cost a small extra request. The built-in next steps are free.
+- Copied pictures work on Windows. Attaching a picture from the clipboard to an answer also depends on your terminal.
+- It is tested on Windows with OpenCode 2.6.7. Linux and macOS have not been tested yet.
+- Pictures, shortcuts and rewriting use OpenCode's message field, which has no public plugin API. A future release can break them.
+
+## Development
+
+```sh
+npm install --ignore-scripts
+npm run check && npm test
+```
+
+MIT

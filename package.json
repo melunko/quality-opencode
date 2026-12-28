@@ -1,0 +1,14 @@
+{
+  "name": "quality-opencode",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Everyday comfort for OpenCode: one plain menu, an agent that asks instead of guessing, plan approval, next steps, better prompts and a safety net.",
+  "keywords": ["opencode", "opencode-plugin", "quality-of-life", "ux", "plan-mode", "productivity"],
+  "license": "MIT",
+  "exports": { ".": "./src/index.ts", "./tui": "./src/tui.tsx", "./rpc": "./src/rpc.ts", "./package.json": "./package.json" },
+  "files": ["src", "README.pl.md"],
+  "engines": { "opencode": ">=2.6.0" },
+  "scripts": { "check": "tsc --noEmit", "test": "node --test --experimental-transform-types --disable-warning=ExperimentalWarning test/*.test.ts" },
+  "dependencies": { "@opencode/plugin": "^2.6.0" },
+  "devDependencies": { "@opentui/core": "0.9.19", "@opentui/solid": "0.9.19", "@types/node": "^24.0.0", "solid-js": "1.9.12", "typescript": "5.8.2" }
+}

@@ -1,0 +1,37 @@
+# Quality OpenCode
+
+Codzienna wygoda w terminalu [OpenCode](https://opencode.ai). Naciśnij **F1** i zwykłymi słowami wybierz, co chcesz
+zrobić. [English version](README.md)
+
+## Instalacja
+
+Wymaga OpenCode 2.6 lub nowszego.
+
+```sh
+opencode plugin add github:melunko/quality-opencode
+```
+
+## Co robi
+
+| | |
+| --- | --- |
+| **F1: jedno proste menu** | „Cofnij ostatnią wiadomość i jej zmiany" zamiast listy komend. Obok każdej akcji jest jej prawdziwy skrót. |
+| **Pyta, zamiast zgadywać** | Gdy brakujący szczegół zmieniłby wynik, agent najpierw zadaje do trzech krótkich pytań z gotowymi odpowiedziami. |
+| **Zatwierdzanie planu** | Gotowy plan dostaje przyciski: buduj, buduj w nowej rozmowie albo planuj dalej. |
+| **Kolejne kroki** | Po każdej turze: pokaż zmiany, uruchom testy, zrób commit. Opcjonalnie pisze je model AI. |
+| **Lepsze wiadomości** | `Alt+R` przepisuje wiadomość jaśniej. Drugie naciśnięcie przywraca oryginał. |
+| **Ochrona** | Pyta przed komendami, które usuwają pliki, przepisują historię, kasują dane lub coś publikują, i mówi dlaczego. |
+| **Zdjęcia** | Znaczniki nad wiadomością: kliknij, by powiększyć, `×` usuwa. `Ctrl+V` i `Ctrl+O` dołączają zdjęcia do odpowiedzi na pytanie agenta. |
+| **Na czym skończyliśmy?** | `/recap` streszcza rozmowę, do której wracasz. |
+| **Znane skróty** | `Ctrl+A`, `Home`, `Ctrl+Shift+strzałki` i `Ctrl+Y` jak w innych programach Windows. |
+| **Stan na pasku zadań** | Pracuje, czeka na Ciebie albo błąd: na przycisku Windows Terminala i innych terminali z OSC 9;4. |
+| **Ekran startowy** | Kontynuuj ostatnią rozmowę, poznaj projekt, znajdź problemy, zaplanuj coś. |
+
+Wszystko można wyłączyć w `/quality`. Po polsku i angielsku.
+
+## Warto wiedzieć
+
+- **Ochrona to pas bezpieczeństwa, a nie piaskownica.** Czyta treść komend. Skrypt lub nietypowy zapis może ją ominąć, a gdy pozwolisz OpenCode akceptować wszystko, ustępuje.
+- Zmienia tylko „pozwól" na pytanie. Twoje reguły `ask` i `deny` zostają bez zmian.
+- Przepisywanie, streszczenie i kroki pisane przez AI wysyłają tekst do modelu, którego już używasz, i kosztują małe dodatkowe zapytanie. Wbudowane kroki są darmowe.
+- Przetestowane na Windows z OpenCode 2.6.7. Linux i macOS nie były jeszcze testowane.
