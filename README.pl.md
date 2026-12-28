@@ -28,6 +28,8 @@ opencode plugin add github:melunko/quality-opencode
 | **Znane skróty** | `Ctrl+A`, `Home`, `Ctrl+Shift+strzałki` i `Ctrl+Y` jak w innych programach Windows. |
 | **Stan na pasku zadań** | Pracuje, czeka na Ciebie albo błąd: na przycisku Windows Terminala i innych terminali z OSC 9;4. |
 | **Start z Eksploratora** | Wpisz `opencode` w pasku adresu dowolnego folderu, a otworzy się właśnie tam, nawet gdy w folderze leży skrót OpenCode. Tylko Windows. |
+| **Okna na miarę** | Menu, listy i zdjęcia rosną razem z terminalem, więc długie nazwy nie są ucinane. |
+| **Modele po ID** | Wklej lub wpisz ID, na przykład `anthropic/claude-opus-5`, na liście modeli (`Ctrl+X M`), a zaznaczy się właśnie ten model. |
 | **Ekran startowy** | Kontynuuj ostatnią rozmowę, poznaj projekt, znajdź problemy, zaplanuj coś. |
 
 Każdą część można wyłączyć w `/quality`; F1, `Alt+R` i `/recap` działają tylko, gdy ich użyjesz. Po polsku i angielsku.
@@ -36,6 +38,7 @@ Każdą część można wyłączyć w `/quality`; F1, `Alt+R` i `/recap` działa
 
 - **Ochrona to pas bezpieczeństwa, a nie piaskownica.** Czyta treść komend. Zwykłe `rm notatki.txt` wykona się bez pytania, skrypt lub nietypowy zapis może ją ominąć, a gdy pozwolisz OpenCode akceptować wszystko, ustępuje.
 - Zmienia tylko „pozwól" na pytanie. Twoje reguły `ask` i `deny` zostają bez zmian.
+- Szukanie po ID znajduje modele, które OpenCode ma na liście połączonych kont. Modelu spoza listy nie doda.
 - Kroki podaje model. Jeśli ich nie wypisze, zobaczysz trzy ostatnie działania.
 - Korzystają z listy zadań samego OpenCode, `todowrite`, domyślnie wyłączonej w wersji 2.6. Jeśli włączono ją przez `experimental.todo`, zostaje oryginał.
 - Miniatury są ostre w terminalach z grafiką Kitty lub Sixel. W innych są rysowane kolorowymi blokami.
@@ -43,4 +46,4 @@ Każdą część można wyłączyć w `/quality`; F1, `Alt+R` i `/recap` działa
 - Do startu z paska adresu nazwa `opencode.exe` jest rejestrowana dla Twojego użytkownika Windows (App Paths w rejestrze, bez uprawnień administratora). Wyłączenie w `/quality` usuwa wpis, a wpis innego programu zostaje nietknięty.
 - Kopiowane zdjęcia działają na Windows. Dołączanie zdjęcia ze schowka do odpowiedzi zależy też od terminala.
 - Przetestowane na Windows 11 z OpenCode 2.6.7. Linux i macOS nie były jeszcze testowane.
-- Zdjęcia, skróty i przepisywanie używają pola wiadomości OpenCode, które nie ma publicznego API dla wtyczek. Przyszłe wydanie może je zepsuć.
+- Zdjęcia, skróty i przepisywanie używają pola wiadomości OpenCode, a szerokie okna i ID modeli jego okien dialogowych. Nie mają one publicznego API dla wtyczek. Przyszłe wydanie może je zepsuć.

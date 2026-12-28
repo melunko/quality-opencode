@@ -3,6 +3,7 @@ import type { DialogSelectOption } from "@opencode/plugin/tui/context"
 import type { TextareaRenderable } from "@opentui/core"
 import { createEffect, createSignal, onCleanup, Show } from "solid-js"
 import { Cards, ChoiceRow, Pictures, PlanCard, Warning, type Picture, type Action, type Card } from "./components.tsx"
+import { dialogs, dialogWidth } from "./dialogs.ts"
 import { findEditor, suggest } from "./editor.ts"
 import { locale, translator, type Key } from "./i18n.ts"
 import { WindowsClipboard } from "./images/clipboard-transport.ts"
@@ -39,7 +40,7 @@ export default Plugin.define({
 
     function select<Value>(title: string, options: DialogSelectOption<Value>[], current?: Value) {
       // Hints and keys disappear whole when the window is too narrow for them.
-      const columns = Math.min(88, ctx.renderer.terminalWidth - 2) - 8
+      const columns = dialogWidth(88, ctx.renderer.terminalWidth, settings().wide) - 8
       const fitted = options.map(({ footer, description, ...option }) => {
         const right = footer && option.title.length + footer.length + 1 <= columns ? footer : undefined
         return { ...option, ...(right ? { footer: right } : {}), ...(description && option.title.length + (right?.length ?? 0) + description.length + 4 <= columns ? { description: `· ${description}` } : {}) }
@@ -121,11 +122,12 @@ export default Plugin.define({
           { title: t("ask"), value: "ask", footer: names.ask[current.ask] }, { title: t("live"), value: "live", footer: yes(current.live) }, { title: t("planCard"), value: "plan", footer: yes(current.plan) },
           { title: t("nextSteps"), value: "next", footer: names.next[current.next] }, { title: t("guard"), value: "guard", footer: yes(current.guard) },
           { title: t("home"), value: "home", footer: yes(current.home) }, { title: t("images"), value: "images", footer: yes(current.images) }, { title: t("typing"), value: "typing", footer: yes(current.typing) }, { title: t("taskbar"), value: "taskbar", footer: yes(current.taskbar) },
+          { title: t("wide"), value: "wide", footer: yes(current.wide) }, { title: t("modelIds"), value: "modelIds", footer: yes(current.modelIds) },
           ...(process.platform === "win32" ? [{ title: t("explorer"), value: "explorer" as const, footer: yes(current.explorer) }] : []), { title: t("ui"), value: "ui", footer: names.ui[current.ui] },
         ], last)
         if (!key) return
         last = key
-        if (key === "plan" || key === "live" || key === "guard" || key === "home" || key === "images" || key === "typing" || key === "taskbar") { await sync({ [key]: !current[key] }); continue }
+        if (key === "plan" || key === "live" || key === "guard" || key === "home" || key === "images" || key === "typing" || key === "taskbar" || key === "wide" || key === "modelIds") { await sync({ [key]: !current[key] }); continue }
         if (key === "explorer") {
           await registerName(!current.explorer, true)
           await sync({ explorer: !current.explorer })
@@ -138,7 +140,7 @@ export default Plugin.define({
     }
 
     if (settings().explorer) void registerName(true).catch(() => {})
-    const live = liveView(ctx, { enabled: () => settings().live, session, t })
+    const live = liveView(ctx, { enabled: () => settings().live, wide: () => settings().wide, session, t })
 
     // After a turn: a finished plan gets buttons, everything else gets next steps
     interface Offer { sessionID: string; messageID: string; plan?: string; steps: Action[] }
@@ -227,6 +229,7 @@ export default Plugin.define({
       })))
     }, 250)
 
+    const closeDialogs = dialogs(ctx, { wide: () => settings().wide, modelIds: () => settings().modelIds, t, notify })
     const stopTyping = typing(ctx, () => settings().typing)
     const answers = questionPictures(ctx, { enabled: () => settings().images, rpc, t, notify })
 
@@ -275,6 +278,6 @@ export default Plugin.define({
       { id: "quality.improve", title: t("improve"), group: t("title"), palette: true, bind: "alt+r", run: guard(improve) },
       { id: "quality.recap", title: t("recap"), group: t("title"), palette: true, slash: { name: "recap" }, enabled: () => !!session(), run: guard(recap) },
     ] }))
-    return () => { disposed = true; live.close(); showProgress("idle"); clearInterval(watcher); stopTyping(); answers.close(); clicks.close(); preview.close(); clipboard?.close(); stopEvents(); for (const remove of slots) remove() }
+    return () => { disposed = true; live.close(); showProgress("idle"); clearInterval(watcher); stopTyping(); closeDialogs(); answers.close(); clicks.close(); preview.close(); clipboard?.close(); stopEvents(); for (const remove of slots) remove() }
   },
 })

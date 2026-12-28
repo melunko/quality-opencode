@@ -2,12 +2,13 @@ import type { Plugin } from "@opencode/plugin/tui"
 import type { BoxRenderable, ImageRenderable, RGBA } from "@opentui/core"
 import { createMemo, createSignal, For, Show } from "solid-js"
 import { Button } from "./components.tsx"
+import { dialogWidth } from "./dialogs.ts"
 import type { Key } from "./i18n.ts"
 import { clip, elapsed, openSteps, pictureBytes, readTurn, trail, visibleSteps, type Line, type Message, type Picture, type Step, type Turn } from "./live.ts"
 
 const spinner = "⠋⠙⠹⠸⠼⠴⠦⠧"
 interface View extends Turn { sessionID: string; running: boolean; started: number }
-interface Host { enabled(): boolean; session(): string | undefined; t(key: Key, values?: Record<string, string>): string }
+interface Host { enabled(): boolean; wide(): boolean; session(): string | undefined; t(key: Key, values?: Record<string, string>): string }
 
 /** A picture drawn as large as it fits into the given cells, keeping its shape. */
 function Drawn(props: { source: Promise<Uint8Array>; width: number; height: number; waiting: RGBA | undefined; failed: () => void }) {
@@ -122,7 +123,7 @@ export function liveView(ctx: Plugin.Context, host: Host) {
         { id: "quality.picture.previous", title: "←", bind: "left", run: () => move(-1) }, { id: "quality.picture.next", title: "→", bind: "right", run: () => move(1) },
       ] }))
       const picture = () => list[index()]!
-      const width = () => Math.min(116, screen().width - 2) - 6
+      const width = () => dialogWidth(116, screen().width, host.wide()) - 6
       return (
         <box flexDirection="column" paddingX={3} paddingY={1} gap={1}>
           <box flexDirection="row" justifyContent="space-between">
