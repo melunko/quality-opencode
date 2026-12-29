@@ -1,0 +1,8 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "quality"
+name = "Quality"
+version = "1.5.0"
+contract = "1.22"
+entry = "init.ts"
+description = "Plan approval, next steps, better prompts and a recap"
+capabilities = ["server-rpc"]

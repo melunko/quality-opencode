@@ -1,0 +1,150 @@
+import plugin from "@opencode/plugin"
+import ui from "@opencode/ui"
+
+interface Settings { ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; live: boolean; next: "off" | "simple" | "ai" }
+interface Offer { messageID: string; plan: boolean; steps: string[]; asked: string; answered: string; model?: { providerID: string; id: string } }
+interface Shown { sessionId: string; offer: Offer; /** Written by the model instead of the built-in ones. */ ideas?: string[] }
+
+export default plugin.defineWindow((ctx) => {
+  const { Server, Sessions, Composer, Layout, Tabs, Dialog, Toast, I18n, Theme } = ctx.services
+  const t = (key: string, args?: Record<string, unknown>) => I18n.T(key, args)
+  const changed = ctx.CreateSignal<[]>()
+  let settings: Settings | undefined
+  let shown: Shown | undefined
+  let revision = 0
+  let improving = false, starting = false, opened = false
+  let original: { before: string; after: string } | undefined
+
+  const guard = (run: () => unknown) => () => {
+    task.spawn(async () => { try { await run() } catch (error) { Toast.Error(t("title"), error instanceof Error && error.message ? error.message : t("failed")) } })
+  }
+  async function ask<T>(method: string, input: Record<string, unknown>, timeout = 60): Promise<T> {
+    const directory = Sessions.Routed()?.directory || Composer.Directory()
+    const answer = await Server.RpcAsync("quality-opencode", method, input, { timeout, ...(directory ? { directory } : {}) })
+    if (!answer.ok) throw new Error(answer.status === 404 ? t("noServer") : answer.json?.message ?? answer.error ?? t("failed"))
+    return answer.json.output as T
+  }
+  const sync = async (change?: Partial<Settings>) => { settings = (await ask<{ settings: Settings }>("settings", change ? { change } : {})).settings; changed.Fire() }
+  const forget = (sessionId: string) => { if (shown?.sessionId === sessionId) { shown = undefined; changed.Fire() } }
+
+  // After a turn: a finished plan gets buttons, everything else gets next steps
+  async function review(sessionId: string, failed: boolean) {
+    const mine = ++revision
+    const { offer } = await ask<{ offer?: Offer }>("offer", { sessionID: sessionId, failed })
+    if (mine !== revision || !offer || Sessions.Get(sessionId)?.busy) return
+    shown = { sessionId, offer }
+    changed.Fire()
+    if (offer.plan || failed || settings?.next !== "ai") return
+    const { text } = await ask<{ text: string }>("next", { asked: offer.asked, answered: offer.answered, ...(offer.model ? { model: offer.model } : {}) })
+    const ideas = parse(text)
+    if (mine === revision && ideas.length) { shown = { sessionId, offer, ideas: ideas.slice(0, offer.steps.includes("see") ? 2 : 3) }; changed.Fire() }
+  }
+  function parse(text: string): string[] {
+    try {
+      const list: unknown = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1))
+      return Array.isArray(list) ? list.filter((item): item is string => typeof item === "string" && !!item.trim()).map(item => item.replace(/\s+/g, " ").trim().slice(0, 70)) : []
+    } catch { return [] }
+  }
+  function fill(sessionId: string, text: string) {
+    if (!Composer.IsEmpty()) return void Toast.Info(t("title"), t("clearField"))
+    Composer.SetText(text)
+    Composer.Focus()
+    forget(sessionId)
+  }
+  async function build(fresh: boolean) {
+    if (!shown?.offer.plan || starting) return
+    const { sessionId, offer } = shown
+    starting = true
+    changed.Fire()
+    try {
+      const { sessionID } = await ask<{ sessionID?: string }>("build", { sessionID: sessionId, messageID: offer.messageID, fresh })
+      forget(sessionId)
+      if (!sessionID) return void Toast.Info(t("title"), t("planChanged"))
+      if (fresh) Tabs.Open({ sessionId: sessionID })
+    } finally { starting = false; changed.Fire() }
+  }
+
+  // The message
+  async function improve() {
+    const text = Composer.Text()
+    if (improving) return
+    if (!text.trim()) return void Toast.Info(t("title"), t("nothing"))
+    if (original?.after === text) { Composer.SetText(original.before); Composer.Focus(); original = undefined; changed.Fire(); return }
+    if (/(^|\s)@\S/.test(text)) return void Toast.Info(t("title"), t("attachments")) // replacing the text would turn a mention into plain words
+    const model = Composer.Model()
+    improving = true
+    changed.Fire()
+    try {
+      const { text: better } = await ask<{ text: string }>("improve", { text, ...(model ? { model: { providerID: model.providerId, id: model.modelId, ...(model.variant ? { variant: model.variant } : {}) } } : {}) })
+      if (Composer.Text() !== text) return void Toast.Info(t("title"), t("changed"))
+      if (!better) throw new Error(t("failed"))
+      Composer.SetText(better)
+      Composer.Focus()
+      original = { before: text, after: Composer.Text() }
+    } finally { improving = false; changed.Fire() }
+  }
+  async function recap() {
+    const session = Sessions.Routed()
+    if (!session) return void Toast.Info(t("title"), t("noSession"))
+    const waiting = Toast.Show({ title: t("remembering"), variant: "loading", persistent: true })
+    try { const { text } = await ask<{ text: string }>("recap", { sessionID: session.id }, 180); waiting.Dismiss(); if (Sessions.Routed()?.id === session.id) await Dialog.AlertAsync({ title: t("recap"), body: text }) }
+    finally { waiting.Dismiss() }
+  }
+
+  const version = () => `${changed.Version()}:${I18n.Locale().id}:${Theme.Current().id}`
+  ctx.AddCommand({ id: "improve", title: t("improve"), section: "prompt", bind: "alt+r", editable: true, run: guard(improve) })
+  ctx.AddCommand({ id: "recap", title: t("recap"), section: "session", slash: { name: "recap" }, requiresSession: true, run: guard(recap) })
+  ctx.AddCommand({ id: "settings", title: t("settings"), slash: { name: "quality" }, run: () => { opened = false; Layout.OpenSettings("main") } })
+
+  ctx.AddSlot({ id: "improve", at: "composer.toolbar", order: 10, render: view => {
+    const text = Composer.Text(), back = !!original && original.after === text
+    if (!text.trim() && !improving) return null
+    return view.Memo("improve", `${version()}:${back}`, () => improving
+      ? ui.row({ w: 28, h: 28, center: true }, [ui.loader({ size: 14 })])
+      : ui.iconButton({ icon: "quality:improve", variant: "ghost-muted", size: "normal", label: t("improve"), help: t(back ? "restore" : "improve"), keybind: "quality.improve", pressed: back, onPress: view.Handler(guard(improve)) }))
+  } })
+  Composer.TextChanged.Connect(() => changed.Fire())
+
+  ctx.AddSlot({ id: "after", at: "composer.before", order: 10, render: (view, props) => {
+    const id = props.sessionId
+    if (!id) return null
+    return view.Memo("after", `${version()}:${id}`, () => {
+      if (shown?.sessionId !== id) return null
+      const { offer, ideas } = shown
+      const button = (key: string, text: string, run: () => unknown, variant: ButtonVariant = "outline") => ui.button({ key: `quality-${key}`, text, size: "small", variant, disabled: starting, onPress: view.Handler(guard(run)) })
+      const close = ui.iconButton({ key: "quality-close", icon: "close", size: "small", variant: "ghost-muted", label: t("close"), onPress: view.Handler(() => forget(id)) })
+      if (offer.plan) return ui.row({ w: "full", px: 14, py: 10, mb: 8, gap: 8, align: "center", wrap: true, radius: 10, fill: "surface-1", border: "border-weak", enter: "fade" }, [
+        ui.icon("checklist", { size: 16, color: "icon-base" }), ui.text(t("planReady"), { size: 13, weight: "medium", color: "text-strong" }), ui.box({ grow: 1 }),
+        button("keep", t("keep"), () => { forget(id); Composer.Focus() }, "ghost"), button("fresh", t("buildFresh"), () => build(true)), button("build", t("build"), () => build(false), "contrast"),
+      ])
+      const see = offer.steps.includes("see") ? [button("see", t("see"), () => Layout.OpenPanel("review:changes"))] : []
+      const steps = ideas ?? offer.steps.filter(step => step !== "see").map(step => t(step))
+      return ui.row({ w: "full", px: 2, mb: 8, gap: 6, align: "center", wrap: true, enter: "fade" }, [...see, ...steps.map((text, index) => button(`step-${index}`, text, () => fill(id, text))), close])
+    })
+  } })
+
+  ctx.AddSettingsPage({ id: "main", title: t("title"), description: t("pageHint"), icon: "checklist", entries: ["ask", "live", "plan", "next", "guard"].map(id => ({ id, title: t(id) })), render: view => {
+    if (!opened) { opened = true; guard(sync)() }
+    return view.Memo("page", version(), () => {
+      if (!settings) return ui.row({ w: "full", pad: 24, center: true }, [ui.loader({ size: 16 })])
+      const current = settings
+      const flip = (id: "live" | "plan" | "guard") => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.switch({ key: `quality-set-${id}`, label: t(id), checked: current[id], onChange: view.Handler(event => guard(() => sync({ [id]: event.checked === true }))()) }))
+      const pick = <K extends "ask" | "next">(id: K, values: Settings[K][]) => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.select({ key: `quality-set-${id}`, value: current[id], options: values.map(value => ({ value, label: t(`${id}.${value}`) })), onChange: view.Handler(event => guard(() => sync({ [id]: event.value }))()) }))
+      return ui.col({ w: "full", gap: 24 }, [
+        ui.settingsList({ title: t("groupWork") }, [pick("ask", ["off", "balanced", "always"]), flip("live"), flip("plan"), flip("guard")]),
+        ui.settingsList({ title: t("groupAfter") }, [pick("next", ["off", "simple", "ai"])]),
+        ui.text(t("costs"), { size: 12, lineHeight: 18, color: "text-weaker", wrap: true }),
+      ])
+    })
+  } })
+
+  Server.OnEvent("session.").Connect(event => {
+    const sessionId = event.data?.sessionID as string | undefined
+    if (!sessionId) return
+    if (event.type === "session.execution.started" || event.type === "session.inbox.enqueued") { if (Sessions.Routed()?.id === sessionId) revision++; forget(sessionId) }
+    if ((event.type === "session.execution.succeeded" || event.type === "session.execution.failed") && Sessions.Routed()?.id === sessionId) task.spawn(async () => { try { await review(sessionId, event.type.endsWith("failed")) } catch { /* suggestions are optional */ } })
+  })
+  I18n.Changed.Connect(() => changed.Fire())
+  Server.Connected.Connect(up => { if (up) void sync().catch(() => {}) })
+  void sync().catch(() => {}) // an older server keeps the defaults; the settings page reports the problem
+})

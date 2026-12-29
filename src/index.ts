@@ -1,4 +1,5 @@
 import { Plugin } from "@opencode/plugin"
+import { build, offerFor } from "./desktop.ts"
 import { danger, type Danger } from "./guard.ts"
 import { locale, translator } from "./i18n.ts"
 import { parseSteps, remind, stepsReply, type Pace } from "./live.ts"
@@ -102,6 +103,16 @@ export default Plugin.define({
           if (change) { settings = normalize({ ...settings, ...change }); await ctx.storage.set("settings", { ...settings }) }
           return { settings: { ...settings } }
         } catch (error) { return request.error("operation_failed", error instanceof Error ? error.message : "Failed", {}) }
+      },
+      offer: async (value, request) => {
+        const { sessionID, failed } = value as { sessionID: string; failed?: boolean }
+        try { await load(); const offer = await offerFor(ctx.session, settings, sessionID, !!failed); return offer ? { offer: { ...offer } } : {} }
+        catch (error) { return request.error("operation_failed", (error as Error)?.message || "Failed", {}) }
+      },
+      build: async (value, request) => {
+        const t = translator(locale(settings.ui))
+        try { const sessionID = await build(ctx.session, value as { sessionID: string; messageID: string; fresh: boolean }, { here: t("buildText"), fresh: t("buildFreshText") }); return sessionID ? { sessionID } : {} }
+        catch (error) { return request.error("operation_failed", (error as Error)?.message || "Failed", {}) }
       },
       improve: (value, request) => { const { text, model } = value as { text: string; model?: Model }; return answer(request, () => ctx.experimental.generate.text({ prompt: improvePrompt(text), model }, { signal: request.signal })) },
       next: (value, request) => { const { asked, answered, model } = value as { asked: string; answered: string; model?: Model }; return answer(request, () => ctx.experimental.generate.text({ prompt: nextPrompt(asked, answered), model }, { signal: request.signal })) },
