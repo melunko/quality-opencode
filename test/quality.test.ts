@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { danger, type Danger } from "../src/guard.ts"
 import { dictionaries, locale, translator } from "../src/i18n.ts"
 import { askInstruction, improvePrompt, looksLikePlan, parseNext } from "../src/prompts.ts"
+import { queuePrefix } from "../src/queue.ts"
 import { defaults, normalize } from "../src/settings.ts"
 
 test("commands that destroy work are recognised in bash, cmd and PowerShell", () => {
@@ -34,7 +35,11 @@ test("both languages are complete and every danger is explained", () => {
   }
   assert.equal(translator("pl")("improved", { key: "Alt+I" }), "Poprawione. Alt+I przywróci oryginał."); assert.equal(locale("auto", "pl-PL"), "pl"); assert.equal(locale("auto", "fr-FR"), "en")
 })
-test("menu rows fit a 60 column terminal", () => { for (const words of Object.values(dictionaries)) for (const key of ["newChat", "oldChat", "recap", "undo", "aside", "copy", "compact", "improve", "planFirst", "changes", "stop", "model", "connect", "theme", "quality", "allKeys"] as const) assert.ok(words[key].length <= 50, words[key]) })
+test("menu rows fit a 60 column terminal", () => { for (const words of Object.values(dictionaries)) for (const key of ["newChat", "oldChat", "recap", "undo", "aside", "queue", "copy", "compact", "improve", "planFirst", "changes", "stop", "model", "connect", "theme", "quality", "allKeys"] as const) assert.ok(words[key].length <= 50, words[key]) })
+test("only a message that starts with /queue is queued", () => {
+  for (const text of ["/queue run the tests", " /QUEUE\nrun the tests"]) assert.equal(text.slice(queuePrefix(text)), "run the tests")
+  for (const text of ["/queue", "/queue  ", "/queued x", "do /queue x", "/que x"]) assert.equal(queuePrefix(text), 0, text)
+})
 test("damaged settings fall back, known ones survive", () => {
   assert.deepEqual(normalize(null), defaults); assert.deepEqual(normalize({ ask: 5, guard: "no" }), defaults)
   assert.equal(normalize({ ask: "off", guard: false }).guard, false)

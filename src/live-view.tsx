@@ -8,10 +8,10 @@ import { clip, elapsed, openSteps, pictureBytes, readTurn, trail, visibleSteps, 
 
 const spinner = "⠋⠙⠹⠸⠼⠴⠦⠧"
 interface View extends Turn { sessionID: string; running: boolean; started: number }
-interface Host { enabled(): boolean; wide(): boolean; session(): string | undefined; t(key: Key, values?: Record<string, string>): string }
+interface Host { enabled(): boolean; wide(): boolean; session(): string | undefined; /** The side panel shows the latest pictures itself. */ docked(): boolean; t(key: Key, values?: Record<string, string>): string }
 
 /** A picture drawn as large as it fits into the given cells, keeping its shape. */
-function Drawn(props: { source: Promise<Uint8Array>; width: number; height: number; waiting: RGBA | undefined; failed: () => void }) {
+export function Drawn(props: { source: Promise<Uint8Array>; width: number; height: number; waiting: RGBA | undefined; failed: () => void }) {
   let image: ImageRenderable | undefined
   const [bytes, setBytes] = createSignal<Uint8Array>()
   void props.source.then(value => setBytes(value), () => props.failed())
@@ -176,7 +176,7 @@ export function liveView(ctx: Plugin.Context, host: Host) {
     const listed = () => (props.view.steps ?? []).filter(step => !panel() || step.state === "active")
     const longest = () => Math.max(40, ...listed().map(step => step.title.length + 2))
     const beside = (text: number) => Math.floor((space() - 4 - text) / (thumbnail().width + 2))
-    const count = () => screen().height < 26 ? 0 : Math.max(0, Math.min(3, props.view.pictures.length, Math.max(Math.min(1, beside(36)), beside(longest()))))
+    const count = () => screen().height < 26 || host.docked() ? 0 : Math.max(0, Math.min(3, props.view.pictures.length, Math.max(Math.min(1, beside(36)), beside(longest()))))
     const width = () => space() - 4 - count() * (thumbnail().width + 2)
     const steps = () => props.view.steps
     const room = () => Math.max(3, Math.floor((tall() ? 8 : screen().height >= 26 ? 5 : 3) / Math.ceil(longest() / width())))
@@ -211,7 +211,7 @@ export function liveView(ctx: Plugin.Context, host: Host) {
     )
   }
   /** After the work: one quiet row to look at the pictures again. */
-  const seen = (sessionID: string) => { const shown = view(); return shown && !shown.running && shown.sessionID === sessionID && shown.pictures.length ? shown.pictures : undefined }
+  const seen = (sessionID: string) => { const shown = view(); return shown && !shown.running && shown.sessionID === sessionID && shown.pictures.length > (host.docked() ? 3 : 0) ? shown.pictures : undefined }
   return {
     slot: (sessionID: string) => <>
       <Show when={busy(sessionID)}>{shown => <Working view={shown()} />}</Show>
@@ -222,6 +222,7 @@ export function liveView(ctx: Plugin.Context, host: Host) {
         </box>
       )}</Show>
     </>,
+    load, open,
     /** The pictures of the last turn, for the menu. */
     pictures: () => view()?.pictures ?? [],
     show: () => { const shown = view(); if (shown?.pictures.length) return open(shown.sessionID, shown.pictures, shown.pictures.length - 1) },

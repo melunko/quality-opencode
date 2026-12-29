@@ -10,10 +10,10 @@ export interface Turn { actions: Action[]; pictures: Picture[]; steps?: Step[]; 
 
 type Input = Record<string, unknown>
 interface ToolPart { type: "tool"; id: string; name: string; state: { status: string; input: unknown; content?: readonly { type: string; uri?: string; mime?: string; name?: string | null }[] } }
-export interface Message { id: string; type: string; time: { created: number; completed?: number }; content?: readonly ({ type: string } | ToolPart)[] }
+export interface Message { id: string; type: string; time: { created: number; completed?: number }; content?: readonly ({ type: string } | ToolPart)[]; /** What the user attached. */ files?: readonly { data: string; mime: string; name?: string }[] }
 const isTool = (part: { type: string }): part is ToolPart => part.type === "tool"
 
-const patched = (patch: unknown) => typeof patch === "string" ? [...patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map(match => fileName(match[1]!.trim())) : []
+const patchedPaths = (patch: unknown) => typeof patch === "string" ? [...patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map(match => match[1]!.trim()) : []
 const text = (value: unknown) => typeof value === "string" ? value.replace(/\s+/g, " ").trim() : ""
 export const fileName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
 const file = (input: Input) => fileName(text(input.path ?? input.filePath))
@@ -26,7 +26,7 @@ function describe(name: string, input: Input): { verb: Verb; what: string } {
     case "glob": return { verb: "find", what: text(input.pattern) }
     case "grep": return { verb: "search", what: text(input.pattern) }
     case "edit": return { verb: "change", what: file(input) }
-    case "patch": return { verb: "change", what: patched(input.patchText).join(", ") }
+    case "patch": return { verb: "change", what: patchedPaths(input.patchText).map(fileName).join(", ") }
     case "write": return { verb: "write", what: file(input) }
     case "shell": return { verb: "run", what: text(input.description) || program(text(input.command)) }
     case "webfetch": return { verb: "page", what: text(input.url).replace(/^https?:\/\/(www\.)?/, "").replace(/[/?#].*$/, "") }
@@ -56,21 +56,46 @@ export function openSteps(messages: readonly Message[]): Step[] | undefined {
     if (steps) return steps.some(step => step.state !== "done") ? steps : undefined
   }
 }
+function picturesOf(message: string, part: ToolPart): Picture[] {
+  return (part.state.content ?? []).flatMap((item, index) => {
+    if (item.type !== "file" || !item.mime?.startsWith("image/")) return []
+    const path = item.name || text((part.state.input as Input | null)?.path)
+    return [{ id: `${message}/${part.id}/${index}`, name: fileName(path), path, message, part: part.id, index }]
+  })
+}
+/** The newest pictures of a conversation, whether the user sent them or the agent looked at them. The same file counts once. */
+export function recentPictures(messages: readonly Message[], count: number): Picture[] {
+  const found: Picture[] = []
+  for (const message of [...messages].reverse()) {
+    const attached = (message.files ?? []).flatMap((file, index) => file.mime.startsWith("image/") ? [{ id: `${message.id}//${index}`, name: fileName(file.name ?? ""), path: file.name ?? "", message: message.id, part: "", index }] : [])
+    const seen = (message.content ?? []).flatMap(part => isTool(part) ? picturesOf(message.id, part) : [])
+    for (const picture of [...attached, ...seen].reverse()) if (!picture.path || !found.some(other => other.path === picture.path)) found.push(picture)
+    if (found.length >= count) break
+  }
+  return found.slice(0, count).reverse()
+}
+/** Files the agent edited, newest first, relative to the folder of the conversation. */
+export function changedPaths(messages: readonly Message[], directory: string): string[] {
+  const slashes = (path: string) => path.replaceAll("\\", "/"), base = `${slashes(directory).replace(/\/$/, "")}/`
+  const paths = messages.flatMap(message => (message.content ?? []).flatMap(part => {
+    if (!isTool(part) || part.state.status !== "completed") return []
+    const input = (part.state.input ?? {}) as Input
+    const found = part.name === "patch" ? patchedPaths(input.patchText) : part.name === "edit" || part.name === "write" ? [text(input.path ?? input.filePath)] : []
+    return found.filter(Boolean).map(path => { const plain = slashes(path); return plain.toLowerCase().startsWith(base.toLowerCase()) ? plain.slice(base.length) : plain })
+  }))
+  return [...new Set(paths.reverse())]
+}
 /** Everything since the user's last message. */
 export function readTurn(messages: readonly Message[], running: boolean): Turn {
   const turn: Turn = { actions: [], pictures: [] }
   for (const message of messages) for (const part of message.content ?? []) {
     if (!isTool(part)) continue
     if (part.name === stepsTool.name) { turn.steps = stepsOf(part) ?? turn.steps; continue }
-    const { status, input, content = [] } = part.state
+    const { status, input } = part.state
     // Until the model has written a whole call, OpenCode only tells which tool it is for.
     const known = (typeof input === "object" && input || {}) as Input
     turn.actions.push({ id: part.id, ...describe(part.name, known), state: status === "completed" ? "done" : status === "error" || !running ? "failed" : "running" })
-    content.forEach((item, index) => {
-      if (item.type !== "file" || !item.mime?.startsWith("image/")) return
-      const path = item.name || text(known.path)
-      turn.pictures.push({ id: `${message.id}/${part.id}/${index}`, name: fileName(path), path, message: message.id, part: part.id, index })
-    })
+    turn.pictures.push(...picturesOf(message.id, part))
   }
   const last = messages.findLast(message => message.type === "assistant")
   if (running && !turn.actions.some(action => action.state === "running")) turn.mood = last && !last.time.completed && (last.content?.at(-1) as { type: string; text?: string } | undefined)?.text?.trim() && last.content?.at(-1)?.type === "text" ? "writing" : "thinking"
@@ -98,11 +123,13 @@ export function visibleSteps(steps: readonly Step[], room: number): { before: nu
 /** The bytes of a picture inside a complete message. */
 export function pictureBytes(message: Message, picture: Picture): Uint8Array | undefined {
   const part = message.content?.find((part): part is ToolPart => isTool(part) && part.id === picture.part)
-  const data = part?.state.content?.[picture.index]?.uri?.replace(/^data:[^,]*,/, "")
+  const data = !picture.part ? message.files?.[picture.index]?.data : part?.state.content?.[picture.index]?.uri?.replace(/^data:[^,]*,/, "")
   return data ? new Uint8Array(Buffer.from(data, "base64")) : undefined
 }
 /** Cuts at the end with an ellipsis, so a long command never pushes the rest off the screen. */
 export const clip = (value: string, width: number) => { const letters = [...value]; return letters.length <= width ? value : `${letters.slice(0, Math.max(0, width - 1)).join("")}…` }
+/** Cuts at the beginning, because the end of a path says which file it is. */
+export const clipStart = (value: string, width: number) => { const letters = [...value]; return letters.length <= width ? value : `…${letters.slice(letters.length - Math.max(0, width - 1)).join("")}` }
 export function elapsed(milliseconds: number): string {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000))
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
@@ -131,3 +158,7 @@ export function stepsReply(steps: readonly Step[] | undefined): string {
   if (steps.every(step => step.state === "done")) return "Shown. All steps are done: finish with a short summary for the user, what changed and how to check it."
   return steps.some(step => step.state === "active") ? "Shown." : "Shown. Mark the step you are working on as in_progress."
 }
+/** OpenCode's side panel always has 42 columns. This one takes three tenths of a wider window, and the conversation the rest. */
+export const panelWidth = (terminal: number) => Math.max(42, Math.min(80, Math.round(terminal * 0.3)))
+/** 9,440 → "9.4", 128,000 → "128". */
+export const thousands = (tokens: number, language: string) => (tokens / 1000).toLocaleString(language, { maximumFractionDigits: tokens < 99_950 ? 1 : 0, useGrouping: false })

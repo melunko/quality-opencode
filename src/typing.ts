@@ -10,16 +10,20 @@ const keys: [bind: string, name: string, ctrl: boolean, shift: boolean][] = [
   ["home", "home", false, false], ["end", "end", false, false], ["shift+home", "home", false, true], ["shift+end", "end", false, true],
   ["ctrl+home", "home", true, false], ["ctrl+end", "end", true, false], ["ctrl+shift+home", "home", true, true], ["ctrl+shift+end", "end", true, true],
 ]
-/** Editing keys people know from every other Windows program. */
-export function typing(ctx: Context, enabled: () => boolean): () => void {
+/** The focused message field, for keys that must win over its own: only a layer bound to that field outranks them. */
+export function messageField(ctx: Context) {
   const read = (): TextareaRenderable | undefined => { const editor = ctx.renderer.currentFocusedRenderable; return editor && isPrompt(editor) ? editor : undefined }
-  // The message field has its own keys, which only a layer bound to that field outranks. Reading the focus as a signal
-  // binds the layer again when the field is replaced, for example when a conversation opens.
+  // A signal, so that the layer is bound again when the field is replaced, for example when a conversation opens.
   const [field, setField] = createSignal(read())
   // A new field gets the focus before OpenCode marks it as the message field, so look again right after.
   const follow = () => { setField(() => read()); setTimeout(() => setField(() => read()), 50) }
   follow()
   ctx.renderer.on("focused_editor", follow)
+  return { field, stop: () => { ctx.renderer.off("focused_editor", follow) } }
+}
+/** Editing keys people know from every other Windows program. */
+export function typing(ctx: Context, enabled: () => boolean): () => void {
+  const { field, stop } = messageField(ctx)
   ctx.keymap.layer(() => {
     const input = field()
     return {
@@ -31,5 +35,5 @@ export function typing(ctx: Context, enabled: () => boolean): () => void {
       ],
     }
   })
-  return () => { ctx.renderer.off("focused_editor", follow) }
+  return stop
 }

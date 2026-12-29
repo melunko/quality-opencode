@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { clip, elapsed, openSteps, parseSteps, pictureBytes, readTurn, remind, trail, visibleSteps, type Message, type Pace, type Step } from "../src/live.ts"
+import { changedPaths, clip, clipStart, elapsed, openSteps, panelWidth, parseSteps, pictureBytes, readTurn, recentPictures, remind, thousands, trail, visibleSteps, type Message, type Pace, type Step } from "../src/live.ts"
 
 const tool = (id: string, name: string, status: string, input: unknown, content: unknown[] = []) => ({ type: "tool", id, name, state: { status, input, content } })
 const answer = (...content: unknown[]) => ({ id: "m", type: "assistant", time: { created: 1 }, content }) as Message
@@ -69,4 +69,25 @@ test("the model is reminded when its list is missing or stands still, but not by
   assert.equal(calls("read", "shell", "write", "write", "read", "read", "read"), "..!....") // once, then it may go on without
   assert.equal(calls("todowrite", "write", "write", "shell", "grep", "read", "read"), "....!..")
   assert.equal(calls("todowrite", "write", "write", "todowrite", "read", "read"), "......")
+})
+test("the latest pictures come from both sides, oldest first, each file once", () => {
+  const sent = { id: "u", type: "user", time: { created: 1 }, files: [{ data: "aGk=", mime: "image/png", name: "mine.png" }, { data: "", mime: "text/plain", name: "a.txt" }] } as Message
+  const looked = (id: string, name: string) => ({ ...answer(tool("1", "read", "completed", {}, [{ ...picture, name }])), id }) as Message
+  const names = (messages: Message[], count = 3) => recentPictures(messages, count).map(item => item.name)
+  assert.deepEqual(names([looked("a", "one.png"), sent, looked("b", "two.png")]), ["one.png", "mine.png", "two.png"])
+  assert.deepEqual(names([looked("a", "one.png"), looked("b", "two.png"), looked("c", "one.png")]), ["two.png", "one.png"])
+  assert.deepEqual(names([looked("a", "one.png"), sent, looked("b", "two.png")], 1), ["two.png"])
+  assert.equal(Buffer.from(pictureBytes(sent, recentPictures([sent], 1)[0]!)!).toString(), "hi")
+})
+test("without git the changed files come from the agent's edits", () => {
+  const messages = [answer(
+    tool("1", "write", "completed", { path: "C:\\work\\src\\a.ts" }), tool("2", "edit", "completed", { filePath: "b.ts" }), tool("3", "edit", "error", { path: "c.ts" }),
+    tool("4", "read", "completed", { path: "d.ts" }), tool("5", "patch", "completed", { patchText: "*** Update File: src/a.ts\n*** Add File: e.ts" }),
+  )]
+  assert.deepEqual(changedPaths(messages, "c:/work"), ["e.ts", "src/a.ts", "b.ts"])
+  assert.equal(clipStart("src/components/button.ts", 10), "…button.ts"); assert.equal(clipStart("a.ts", 10), "a.ts")
+})
+test("the side panel grows with the window and leaves most of it to the conversation", () => {
+  assert.deepEqual([121, 150, 200, 400].map(panelWidth), [42, 45, 60, 80])
+  assert.deepEqual([9_440, 99_960, 128_000].map(tokens => thousands(tokens, "en")), ["9.4", "100", "128"]); assert.equal(thousands(12_700, "pl"), "12,7")
 })

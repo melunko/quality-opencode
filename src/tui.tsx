@@ -14,6 +14,8 @@ import { ImageClicks, imageMarks, removeImage } from "./images/prompt.ts"
 import { registerName } from "./explorer.ts"
 import { liveView } from "./live-view.tsx"
 import { openSteps, type Message } from "./live.ts"
+import { queue } from "./queue.ts"
+import { sidePanel } from "./panel.tsx"
 import { progressOf, showProgress } from "./progress.ts"
 import { typing } from "./typing.ts"
 import { looksLikePlan, parseNext } from "./prompts.ts"
@@ -96,8 +98,8 @@ export default Plugin.define({
         const options = [
           ...(inSession ? [own(recap, "recap", "talk", "/recap")] : []),
           builtin("session.new", "newChat", "talk"), builtin("session.list", "oldChat", "talk"),
-          ...(inSession ? [builtin("session.undo", "undo", "talk"), builtin("session.aside", "aside", "talk"), builtin("messages.copy", "copy", "talk"), builtin("session.compact", "compact", "talk")] : []),
-          own(improve, "improve", "work", "Alt+R"), own(planFirst, "planFirst", "work"), builtin("diff.open", "changes", "work"),
+          ...(inSession ? [builtin("session.undo", "undo", "talk"), ...(settings().queue ? [] : [builtin("session.aside", "aside", "talk")]), builtin("messages.copy", "copy", "talk"), builtin("session.compact", "compact", "talk")] : []),
+          own(improve, "improve", "work", "Alt+R"), own(planFirst, "planFirst", "work"), ...(settings().queue && inSession ? [own(() => queued.run(), "queue", "work", "/queue")] : []), builtin("diff.open", "changes", "work"),
           ...(live.pictures().length ? [own(live.show, "seenAll", "work")] : []),
           ...(known.has("session.background") ? [builtin("session.background", "stop", "work")] : []),
           builtin("model.list", "model", "setup"), builtin("provider.connect", "connect", "setup"), builtin("theme.switch", "theme", "setup"),
@@ -119,15 +121,15 @@ export default Plugin.define({
         const yes = (value: boolean) => value ? t("on") : t("off")
         const names = { ask: { off: t("askOff"), balanced: t("askBalanced"), always: t("askAlways") }, next: { off: t("nextOff"), simple: t("nextSimple"), ai: t("nextAi") }, ui: { auto: t("automatic"), en: "English", pl: "Polski" } }
         const key: keyof Settings | undefined = await select<keyof Settings>(t("settings"), [
-          { title: t("ask"), value: "ask", footer: names.ask[current.ask] }, { title: t("live"), value: "live", footer: yes(current.live) }, { title: t("planCard"), value: "plan", footer: yes(current.plan) },
+          { title: t("ask"), value: "ask", footer: names.ask[current.ask] }, { title: t("live"), value: "live", footer: yes(current.live) }, { title: t("panel"), value: "panel", footer: yes(current.panel) }, { title: t("planCard"), value: "plan", footer: yes(current.plan) },
           { title: t("nextSteps"), value: "next", footer: names.next[current.next] }, { title: t("guard"), value: "guard", footer: yes(current.guard) },
           { title: t("home"), value: "home", footer: yes(current.home) }, { title: t("images"), value: "images", footer: yes(current.images) }, { title: t("typing"), value: "typing", footer: yes(current.typing) }, { title: t("taskbar"), value: "taskbar", footer: yes(current.taskbar) },
-          { title: t("wide"), value: "wide", footer: yes(current.wide) }, { title: t("modelIds"), value: "modelIds", footer: yes(current.modelIds) },
+          { title: t("wide"), value: "wide", footer: yes(current.wide) }, { title: t("modelIds"), value: "modelIds", footer: yes(current.modelIds) }, { title: t("queueOn"), value: "queue", footer: yes(current.queue) },
           ...(process.platform === "win32" ? [{ title: t("explorer"), value: "explorer" as const, footer: yes(current.explorer) }] : []), { title: t("ui"), value: "ui", footer: names.ui[current.ui] },
         ], last)
         if (!key) return
         last = key
-        if (key === "plan" || key === "live" || key === "guard" || key === "home" || key === "images" || key === "typing" || key === "taskbar" || key === "wide" || key === "modelIds") { await sync({ [key]: !current[key] }); continue }
+        if (key === "plan" || key === "live" || key === "guard" || key === "home" || key === "images" || key === "typing" || key === "taskbar" || key === "wide" || key === "modelIds" || key === "queue" || key === "panel") { await sync({ [key]: !current[key] }); continue }
         if (key === "explorer") {
           await registerName(!current.explorer, true)
           await sync({ explorer: !current.explorer })
@@ -140,7 +142,8 @@ export default Plugin.define({
     }
 
     if (synced && settings().explorer) void registerName(true).catch(() => {})
-    const live = liveView(ctx, { enabled: () => settings().live, wide: () => settings().wide, session, t })
+    const live = liveView(ctx, { enabled: () => settings().live, wide: () => settings().wide, session, docked: () => panel.docked(), t })
+    const panel = sidePanel(ctx, { enabled: () => settings().panel, session, t, language: () => locale(settings().ui), load: live.load, open: (sessionID, list, first) => { void live.open(sessionID, list, first) } })
 
     // After a turn: a finished plan gets buttons, everything else gets next steps
     interface Offer { sessionID: string; messageID: string; plan?: string; steps: Action[] }
@@ -163,7 +166,7 @@ export default Plugin.define({
       if (!failed && last.agent === "plan" && settings().plan && looksLikePlan(text)) return void setOffer({ ...base, plan: text, steps: [] })
       if (settings().next === "off") return
       const edited = turn.some(message => message.content.some(part => part.type === "tool" && ["edit", "write", "patch"].includes(part.name)))
-      const repository = !!ctx.data.location.vcs.info(info.location)
+      const repository = !!ctx.data.location.vcs.info(info.location)?.provider // a plain folder has an empty description
       const unfinished = settings().live && openSteps(messages as unknown as Message[]) ? [step("finish")] : []
       const seeChanges: Action = { label: t("see"), run: () => ctx.keymap.dispatch("diff.open") }
       setOffer({ ...base, steps: [...unfinished, ...failed ? [step("again"), step("why")] : edited ? [seeChanges, step("test"), ...(repository ? [step("commit")] : [])] : last.agent !== "plan" && (text.trim().split(/\n\s*\n/).at(-1) ?? "").includes("?") ? [step("doIt"), step("simpler")] : [step("simpler")]].slice(0, 3) })
@@ -230,6 +233,7 @@ export default Plugin.define({
     }, 250)
 
     const closeDialogs = dialogs(ctx, { wide: () => settings().wide, modelIds: () => settings().modelIds, t, notify })
+    const queued = queue(ctx, { enabled: () => settings().queue, t, notify })
     const stopTyping = typing(ctx, () => settings().typing)
     const answers = questionPictures(ctx, { enabled: () => settings().images, rpc, t, notify })
 
@@ -252,6 +256,8 @@ export default Plugin.define({
     const alone = () => { const run = answers.alone(); return run && { label: t("pictureOnly"), run } }
     const slots = [
       ctx.ui.slot({ append: "session.composer.top", render: props => live.slot(props.sessionID) }),
+      ctx.ui.slot({ prepend: "sidebar.content", render: props => panel.slot(props.sessionID) }),
+      ctx.ui.slot({ append: "session.composer.top", render: props => panel.row(props.sessionID) }),
       ctx.ui.slot({ append: "session.composer.top", render: () => <Show when={answers.attached().length}><Pictures context={ctx} title={t("pictures")} pictures={answerPictures()} extra={alone()} /></Show> }),
       ctx.ui.slot({ append: "session.composer.top", render: pictureRow }),
       ctx.ui.slot({ prepend: "home.footer", render: () => <box alignItems="center">{pictureRow()}</box> }),
@@ -278,6 +284,6 @@ export default Plugin.define({
       { id: "quality.improve", title: t("improve"), group: t("title"), palette: true, bind: "alt+r", run: guard(improve) },
       { id: "quality.recap", title: t("recap"), group: t("title"), palette: true, slash: { name: "recap" }, enabled: () => !!session(), run: guard(recap) },
     ] }))
-    return () => { disposed = true; live.close(); showProgress("idle"); clearInterval(watcher); stopTyping(); closeDialogs(); answers.close(); clicks.close(); preview.close(); clipboard?.close(); stopEvents(); for (const remove of slots) remove() }
+    return () => { disposed = true; live.close(); panel.close(); showProgress("idle"); clearInterval(watcher); stopTyping(); queued.stop(); closeDialogs(); answers.close(); clicks.close(); preview.close(); clipboard?.close(); stopEvents(); for (const remove of slots) remove() }
   },
 })
