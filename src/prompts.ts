@@ -34,7 +34,7 @@ export const stepsTool = {
 export const liveInstruction = `## Let the user follow your work
 The user watches your work on a live checklist. Publish it with the todowrite tool before the first change whenever a task has several parts, such as more than one file, or looking, building and then checking. Send the whole list with every update: mark a step completed as soon as it really is, keep exactly one in_progress, and put the update into the same message as your next tool call. A step names a result in plain words ("Add the price list"), not a tool or a file. When the plan changes, send the new list. Questions and single small changes need no list.
 Before each group of tool calls, write one short sentence about what you are doing and why, in the language of the user's last message.`
-/** Added to the result of a call; the terminal does not show it. The first is for a model that started without a list, the second for a list that no longer moves. */
+/** Added to the result of a call; OpenCode does not show it. The first is for a model that started without a list, the second for a list that no longer moves. */
 export const stepsReminder = "If more is left to do after this, call the todowrite tool now: list what is done and what is left, so the user can follow."
 export const updateReminder = "The user still sees the old list. If a step is finished by now, send the updated list together with your next tool call."
 export function improvePrompt(text: string) {

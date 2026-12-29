@@ -5,7 +5,7 @@ import { liveInstruction, stepsReminder, stepsTool } from "../src/prompts.ts"
 
 /** The parts of OpenCode the server half talks to. */
 async function start(saved: object = {}) {
-  let stored: unknown = { ask: "off", ui: "en", ...saved }
+  let stored: unknown = { ask: "off", ...saved }
   const hooks = new Map<string, (event: any) => unknown>(), tools = new Map<string, unknown>()
   const hook = (domain: string) => async (name: string, run: (event: any) => unknown) => { hooks.set(`${domain}.${name}`, run) }
   let rpc: any

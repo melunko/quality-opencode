@@ -1,7 +1,7 @@
 import plugin from "@opencode/plugin"
 import ui from "@opencode/ui"
 
-interface Settings { ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; live: boolean; next: "off" | "simple" | "ai" }
+interface Settings { ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; live: boolean; next: "off" | "simple" | "ai"; language: "en" | "pl" }
 interface Offer { messageID: string; plan: boolean; steps: string[]; asked: string; answered: string; model?: { providerID: string; id: string } }
 interface Shown { sessionId: string; offer: Offer; /** Written by the model instead of the built-in ones. */ ideas?: string[] }
 
@@ -24,7 +24,12 @@ export default plugin.defineWindow((ctx) => {
     if (!answer.ok) throw new Error(answer.status === 404 ? t("noServer") : answer.json?.message ?? answer.error ?? t("failed"))
     return answer.json.output as T
   }
-  const sync = async (change?: Partial<Settings>) => { settings = (await ask<{ settings: Settings }>("settings", change ? { change } : {})).settings; changed.Fire() }
+  const language = () => I18n.Locale().id === "pl" ? "pl" as const : "en" as const
+  const sync = async (change?: Partial<Settings>) => {
+    settings = (await ask<{ settings: Settings }>("settings", change ? { change } : {})).settings
+    if (settings.language !== language()) settings = (await ask<{ settings: Settings }>("settings", { change: { language: language() } })).settings // for the texts the server writes
+    changed.Fire()
+  }
   const forget = (sessionId: string) => { if (shown?.sessionId === sessionId) { shown = undefined; changed.Fire() } }
 
   // After a turn: a finished plan gets buttons, everything else gets next steps
@@ -35,15 +40,8 @@ export default plugin.defineWindow((ctx) => {
     shown = { sessionId, offer }
     changed.Fire()
     if (offer.plan || failed || settings?.next !== "ai") return
-    const { text } = await ask<{ text: string }>("next", { asked: offer.asked, answered: offer.answered, ...(offer.model ? { model: offer.model } : {}) })
-    const ideas = parse(text)
+    const { ideas } = await ask<{ ideas: string[] }>("next", { asked: offer.asked, answered: offer.answered, ...(offer.model ? { model: offer.model } : {}) })
     if (mine === revision && ideas.length) { shown = { sessionId, offer, ideas: ideas.slice(0, offer.steps.includes("see") ? 2 : 3) }; changed.Fire() }
-  }
-  function parse(text: string): string[] {
-    try {
-      const list: unknown = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1))
-      return Array.isArray(list) ? list.filter((item): item is string => typeof item === "string" && !!item.trim()).map(item => item.replace(/\s+/g, " ").trim().slice(0, 70)) : []
-    } catch { return [] }
   }
   function fill(sessionId: string, text: string) {
     if (!Composer.IsEmpty()) return void Toast.Info(t("title"), t("clearField"))
@@ -144,7 +142,7 @@ export default plugin.defineWindow((ctx) => {
     if (event.type === "session.execution.started" || event.type === "session.inbox.enqueued") { if (Sessions.Routed()?.id === sessionId) revision++; forget(sessionId) }
     if ((event.type === "session.execution.succeeded" || event.type === "session.execution.failed") && Sessions.Routed()?.id === sessionId) task.spawn(async () => { try { await review(sessionId, event.type.endsWith("failed")) } catch { /* suggestions are optional */ } })
   })
-  I18n.Changed.Connect(() => changed.Fire())
+  I18n.Changed.Connect(() => { changed.Fire(); void sync().catch(() => {}) })
   Server.Connected.Connect(up => { if (up) void sync().catch(() => {}) })
   void sync().catch(() => {}) // an older server keeps the defaults; the settings page reports the problem
 })

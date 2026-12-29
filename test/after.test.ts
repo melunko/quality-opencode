@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import os from "node:os"
-import { build, offerFor } from "../src/desktop.ts"
+import { build, offerFor } from "../src/after.ts"
 import { defaults } from "../src/settings.ts"
 
 const plan = `# Plan\n\n${Array.from({ length: 12 }, (_, index) => `${index + 1}. Zrób konkretną rzecz numer ${index + 1}`).join("\n")}`

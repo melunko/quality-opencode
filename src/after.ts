@@ -1,18 +1,18 @@
 import { existsSync } from "node:fs"
 import path from "node:path"
 import type { Plugin } from "@opencode/plugin"
-import { openSteps, type Message } from "./live.ts"
+import { openSteps, type Message } from "./steps.ts"
 import { looksLikePlan } from "./prompts.ts"
 import type { Settings } from "./settings.ts"
 
 type Session = Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0]["session"]
-/** What the desktop app offers after a turn. Steps are keys of its texts; "see" opens the changes. */
+/** What the window offers after a turn. Steps are keys of its texts; "see" opens the changes. */
 export interface Offer { messageID: string; plan: boolean; steps: string[]; asked: string; answered: string; model?: { providerID: string; id: string } }
 
 const versioned = (directory: string): boolean => existsSync(path.join(directory, ".git")) || path.dirname(directory) !== directory && versioned(path.dirname(directory))
 const textOf = (message: { content: readonly { type: string }[] }) => message.content.flatMap(part => part.type === "text" ? [(part as unknown as { text: string }).text] : []).join("\n")
 
-/** A finished plan gets buttons, everything else gets next steps. The same choices as in the terminal. */
+/** A finished plan gets buttons, everything else gets next steps. */
 export async function offerFor(session: Session, settings: Settings, sessionID: string, failed: boolean): Promise<Offer | undefined> {
   const [info, messages] = await Promise.all([session.get({ sessionID } as never), session.context({ sessionID } as never)])
   const start = messages.findLastIndex(message => message.type === "user"), turn = messages.slice(start + 1).filter(message => message.type === "assistant"), last = turn.at(-1)

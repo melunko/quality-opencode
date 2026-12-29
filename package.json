@@ -1,15 +1,15 @@
 {
   "name": "quality-opencode",
-  "version": "1.5.0",
+  "version": "2.0.0",
   "type": "module",
-  "description": "Everyday comfort for OpenCode: the agent's steps and pictures live, one plain menu, questions instead of guesses, plan approval, next steps, better prompts and a safety net.",
-  "keywords": ["opencode", "opencode-plugin", "quality-of-life", "ux", "plan-mode", "productivity"],
+  "description": "Everyday comfort for the OpenCode desktop app: questions instead of guesses, steps, plan approval, next steps, better prompts and a safety net.",
+  "keywords": ["opencode", "opencode-plugin", "opencode-desktop", "quality-of-life", "ux", "plan-mode", "productivity"],
   "license": "MIT",
   "repository": "github:melunko/quality-opencode",
-  "exports": { ".": "./src/index.ts", "./tui": "./src/tui.tsx", "./gui-experimental": "./gui/plugin.toml", "./rpc": "./src/rpc.ts", "./package.json": "./package.json" },
+  "exports": { ".": "./src/index.ts", "./gui-experimental": "./gui/plugin.toml", "./rpc": "./src/rpc.ts", "./package.json": "./package.json" },
   "files": ["src", "gui", "README.pl.md"],
-  "engines": { "opencode": ">=2.6.0" },
+  "engines": { "opencode": ">=2.7.0" },
   "scripts": { "check": "tsc --noEmit && tsc --noEmit -p gui", "test": "node --test --experimental-transform-types --disable-warning=ExperimentalWarning test/*.test.ts" },
-  "dependencies": { "@opencode/plugin": "^2.6.0" },
-  "devDependencies": { "@opentui/core": "0.9.19", "@opentui/solid": "0.9.19", "@types/node": "^24.0.0", "solid-js": "1.9.21", "typescript": "5.8.2" }
+  "dependencies": { "@opencode/plugin": "^2.7.0" },
+  "devDependencies": { "@types/node": "^24.0.0", "typescript": "5.8.2" }
 }

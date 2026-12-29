@@ -1,10 +1,9 @@
 import { Plugin } from "@opencode/plugin"
-import { build, offerFor } from "./desktop.ts"
+import { build, offerFor } from "./after.ts"
 import { danger, type Danger } from "./guard.ts"
-import { locale, translator } from "./i18n.ts"
-import { parseSteps, remind, stepsReply, type Pace } from "./live.ts"
-import { askInstruction, improvePrompt, liveInstruction, nextPrompt, recapPrompt, stepsTool } from "./prompts.ts"
-import { QuestionImages, type ImageInput } from "./questions/images.ts"
+import { translator } from "./i18n.ts"
+import { parseSteps, remind, stepsReply, type Pace } from "./steps.ts"
+import { askInstruction, improvePrompt, liveInstruction, nextPrompt, parseNext, recapPrompt, stepsTool } from "./prompts.ts"
 import { QualityRPC } from "./rpc.ts"
 import { normalize, type Settings } from "./settings.ts"
 
@@ -42,7 +41,7 @@ export default Plugin.define({
     let ours = false
     const pace = new Map<string, Pace>()
     await ctx.session.hook("prompt", event => { pace.delete(event.sessionID) })
-    // The list lives in the conversation itself: the terminal reads it from the call, so there is nothing to store.
+    // The list lives in the conversation itself: OpenCode draws it from the call, so there is nothing to store.
     // OpenCode has the same tool behind experimental.todo; whoever switched that on keeps the original.
     await ctx.tool.transform(editor => {
       ours = !editor.get(stepsTool.name)
@@ -58,22 +57,9 @@ export default Plugin.define({
       await load()
       if (!settings.guard) return
       event.effect = "ask"
-      event.message ??= translator(locale(settings.ui))(`danger.${found}`)
+      event.message ??= translator(settings.language)(`danger.${found}`)
     })
-    // Pictures attached to an answer wait in memory and join the result of that one question.
-    const pictures = new QuestionImages()
-    const closing = new AbortController()
-    void (async () => {
-      for await (const event of ctx.event.subscribe({ signal: closing.signal })) {
-        if (event.type === "form.created") pictures.register(event.data.form)
-        if (event.type === "form.replied") pictures.settle({ sessionID: event.data.sessionID, formID: event.data.id })
-        if (event.type === "form.cancelled") pictures.cancel({ sessionID: event.data.sessionID, formID: event.data.id })
-        if (event.type === "session.execution.interrupted" || event.type === "session.deleted") pictures.endSession(event.data.sessionID)
-      }
-    })().catch(() => pictures.clear())
-    // Hooks leave permission checks and the form itself to OpenCode's own question tool.
     await ctx.tool.hook("execute.before", event => {
-      if (event.tool === "question") pictures.begin(event)
       const line = event.tool === "shell" && (event.input as { command?: unknown } | null)?.command
       const found = typeof line === "string" && danger(line)
       if (found) risky.set(event.id, found)
@@ -85,17 +71,8 @@ export default Plugin.define({
         const { content } = event.result
         if (note) event.result = { ...event.result, content: [...typeof content === "string" ? [{ type: "text" as const, text: content }] : content ?? [], { type: "text", text: note }] }
       }
-      if (event.tool !== "question") return
-      try { if (event.status === "completed") event.result = pictures.finish(event, event.result) } finally { pictures.end(event) }
     })
-    type Target = { sessionID: string; formID: string }
-    const picture = async (request: { error: (code: "operation_failed", message: string, data: {}) => any }, run: () => unknown) => {
-      try { return run() as any } catch (error) { return request.error("operation_failed", error instanceof Error ? error.message : "Failed", {}) }
-    }
     await ctx.rpc.register(QualityRPC, {
-      pictureList: (value, request) => picture(request, () => pictures.list(pictures.find(value as Target))),
-      pictureAdd: (value, request) => picture(request, () => pictures.add(pictures.find(value as Target), (value as { image: ImageInput }).image)),
-      pictureRemove: (value, request) => picture(request, () => pictures.remove(pictures.find(value as Target), (value as { id: string }).id)),
       settings: async (value, request) => {
         const { change } = value as { change?: Partial<Settings> }
         try {
@@ -110,14 +87,17 @@ export default Plugin.define({
         catch (error) { return request.error("operation_failed", (error as Error)?.message || "Failed", {}) }
       },
       build: async (value, request) => {
-        const t = translator(locale(settings.ui))
+        const t = translator(settings.language)
         try { const sessionID = await build(ctx.session, value as { sessionID: string; messageID: string; fresh: boolean }, { here: t("buildText"), fresh: t("buildFreshText") }); return sessionID ? { sessionID } : {} }
         catch (error) { return request.error("operation_failed", (error as Error)?.message || "Failed", {}) }
       },
       improve: (value, request) => { const { text, model } = value as { text: string; model?: Model }; return answer(request, () => ctx.experimental.generate.text({ prompt: improvePrompt(text), model }, { signal: request.signal })) },
-      next: (value, request) => { const { asked, answered, model } = value as { asked: string; answered: string; model?: Model }; return answer(request, () => ctx.experimental.generate.text({ prompt: nextPrompt(asked, answered), model }, { signal: request.signal })) },
+      next: async (value, request) => {
+        const { asked, answered, model } = value as { asked: string; answered: string; model?: Model }
+        try { return { ideas: parseNext((await ctx.experimental.generate.text({ prompt: nextPrompt(asked, answered), model }, { signal: request.signal })).text) } }
+        catch (error) { return request.error("operation_failed", (error as Error)?.message || "Failed", {}) }
+      },
       recap: (value, request) => { const { sessionID } = value as { sessionID: string }; return answer(request, () => ctx.session.generate({ sessionID, prompt: recapPrompt }, { signal: request.signal })) },
     })
-    return () => { closing.abort(); pictures.clear() }
   },
 })

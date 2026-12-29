@@ -1,9 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import { danger, type Danger } from "../src/guard.ts"
-import { dictionaries, locale, translator } from "../src/i18n.ts"
+import { dictionaries, translator } from "../src/i18n.ts"
 import { askInstruction, improvePrompt, looksLikePlan, parseNext } from "../src/prompts.ts"
-import { queuePrefix } from "../src/queue.ts"
 import { defaults, normalize } from "../src/settings.ts"
 
 test("commands that destroy work are recognised in bash, cmd and PowerShell", () => {
@@ -28,17 +28,15 @@ test("a very long command is judged quickly", () => {
     assert.ok(performance.now() - start < 1000, command.slice(0, 20))
   }
 })
-test("both languages are complete and every danger is explained", () => {
-  for (const key of Object.keys(dictionaries.en) as (keyof typeof dictionaries.en)[]) {
-    assert.ok(dictionaries.pl[key], key)
-    assert.deepEqual(dictionaries.pl[key].match(/\{\w+\}/g), dictionaries.en[key].match(/\{\w+\}/g), key)
-  }
-  assert.equal(translator("pl")("improved", { key: "Alt+I" }), "Poprawione. Alt+I przywróci oryginał."); assert.equal(locale("auto", "pl-PL"), "pl"); assert.equal(locale("auto", "fr-FR"), "en")
+test("the server's texts exist in both languages", () => {
+  for (const key of Object.keys(dictionaries.en) as (keyof typeof dictionaries.en)[]) assert.ok(dictionaries.pl[key], key)
+  assert.match(translator("pl")("danger.delete"), /^Usuwa pliki/)
 })
-test("menu rows fit a 60 column terminal", () => { for (const words of Object.values(dictionaries)) for (const key of ["newChat", "oldChat", "recap", "undo", "aside", "queue", "copy", "compact", "improve", "planFirst", "changes", "stop", "model", "connect", "theme", "quality", "allKeys"] as const) assert.ok(words[key].length <= 50, words[key]) })
-test("only a message that starts with /queue is queued", () => {
-  for (const text of ["/queue run the tests", " /QUEUE\nrun the tests"]) assert.equal(text.slice(queuePrefix(text)), "run the tests")
-  for (const text of ["/queue", "/queue  ", "/queued x", "do /queue x", "/que x"]) assert.equal(queuePrefix(text), 0, text)
+test("both languages of the window say the same", () => {
+  const words = (language: string) => JSON.parse(readFileSync(new URL(`../gui/locales/${language}.json`, import.meta.url), "utf8")) as Record<string, string>
+  const en = words("en"), pl = words("pl")
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(pl).sort())
+  for (const key of Object.keys(en)) assert.deepEqual(pl[key]!.match(/\{\{\w+\}\}/g)?.sort(), en[key]!.match(/\{\{\w+\}\}/g)?.sort(), key)
 })
 test("damaged settings fall back, known ones survive", () => {
   assert.deepEqual(normalize(null), defaults); assert.deepEqual(normalize({ ask: 5, guard: "no" }), defaults)
@@ -54,24 +52,4 @@ test("a plan is told apart from a question or a short answer", () => {
 })
 test("suggestions survive chatter around the list and nonsense gives none", () => {
   assert.deepEqual(parseNext("Sure:\n```json\n[\"Dodaj testy\", \"  Popraw\\n styl \", 3, \"\"]\n```"), ["Dodaj testy", "Popraw styl"]); assert.deepEqual(parseNext("nope"), [])
-})
-test("pictures join the answer of their own question only", async () => {
-  const { QuestionImages } = await import("../src/questions/images.ts")
-  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), Buffer.alloc(20)]).toString("base64")
-  const store = new QuestionImages(), call = { sessionID: "s", messageID: "m", id: "c" }
-  const form = { id: "f", sessionID: "s", fields: [], metadata: { kind: "question", tool: { messageID: "m", id: "c" } } } as never
-  assert.throws(() => store.find({ sessionID: "s", formID: "f" }), /pictureClosed/)
-  store.begin(call); store.register(form)
-  store.add(store.find({ sessionID: "s", formID: "f" }), { id: "1", name: "C:\\x\\a.png", data: png })
-  assert.throws(() => store.add(form, { id: "2", name: "a.txt", data: Buffer.from("text").toString("base64") }), /pictureType/)
-  const content = store.finish(call, { content: "yes" } as never).content as unknown as { type: string; name?: string }[]
-  assert.deepEqual(content.filter(part => part.type === "file").map(part => part.name), ["a.png"])
-  assert.equal((store.finish({ ...call, id: "other" }, { content: "yes" } as never) as { content: unknown }).content, "yes")
-  store.end(call); assert.throws(() => store.find({ sessionID: "s", formID: "f" }), /pictureClosed/)
-})
-test("a question on any tab matters more than work, and work more than an old error", async () => {
-  const { progressOf } = await import("../src/progress.ts")
-  const tab = { busy: false, attention: false }
-  assert.equal(progressOf([]), "idle"); assert.equal(progressOf([{ ...tab, busy: true }, { ...tab, attention: true }]), "waiting")
-  assert.equal(progressOf([{ ...tab, unread: "error" as const }, { ...tab, busy: true }]), "working"); assert.equal(progressOf([{ ...tab, unread: "error" as const }]), "error")
 })
