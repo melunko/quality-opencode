@@ -1,4 +1,4 @@
-# Quality OpenCode · desktop edition
+# Reip Quality · desktop edition
 
 Everyday comfort for the [OpenCode](https://opencode.ai) desktop app: the agent asks instead of guessing, shows its steps,
 stops before it breaks something and tells you what you could do next. [Wersja polska](README.pl.md)
@@ -34,7 +34,7 @@ every start and once a day. To uninstall, remove the line. All three mods at onc
 
 ![A finished plan waits for your yes](docs/plan.png)
 
-Each part can be switched off in **Settings › Quality OpenCode** (`/quality`); the wand and `/recap` only act when you call
+Each part can be switched off in **Settings › Reip mods › Reip Quality** (`/quality`); the wand and `/recap` only act when you call
 them. In Polish when the app is, otherwise in English.
 
 ## Good to know

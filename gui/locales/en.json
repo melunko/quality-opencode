@@ -1,8 +1,9 @@
 {
-  "title": "Quality OpenCode",
+  "groupWindow": "Window",
+  "title": "Reip Quality",
   "improve": "Improve my message",
   "recap": "Remind me where we left off",
-  "settings": "Quality settings",
+  "settings": "Reip Quality settings",
   "failed": "That did not work",
   "clearField": "Send or clear your message first.",
   "planReady": "The plan is ready",

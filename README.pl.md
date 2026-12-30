@@ -1,4 +1,4 @@
-# Quality OpenCode · edycja desktop
+# Reip Quality · edycja desktop
 
 Codzienna wygoda w aplikacji desktopowej [OpenCode](https://opencode.ai): agent pyta, zamiast zgadywać, pokazuje swoje
 kroki, zatrzymuje się, zanim coś zepsuje, i podpowiada, co dalej. [English version](README.md)
@@ -34,7 +34,7 @@ każdym starcie i raz dziennie. Żeby odinstalować, usuń ten wpis. Wszystkie t
 
 ![Gotowy plan czeka na Twoje „tak”](docs/plan.png)
 
-Każdą część można wyłączyć w **Ustawienia › Quality OpenCode** (`/quality`); różdżka i `/recap` działają tylko na żądanie. Po
+Każdą część można wyłączyć w **Ustawienia › Mody Reip › Reip Quality** (`/quality`); różdżka i `/recap` działają tylko na żądanie. Po
 polsku, gdy aplikacja jest po polsku, a w innych przypadkach po angielsku.
 
 ## Warto wiedzieć

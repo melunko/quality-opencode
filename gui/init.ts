@@ -1,5 +1,6 @@
 import plugin from "@opencode/plugin"
 import ui from "@opencode/ui"
+import { together } from "./together"
 
 interface Settings { ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; live: boolean; next: "off" | "simple" | "ai"; gear: boolean; language: "en" | "pl" }
 interface Offer { messageID: string; plan: boolean; steps: string[]; asked: string; answered: string; model?: { providerID: string; id: string } }
@@ -92,7 +93,7 @@ export default plugin.defineWindow((ctx) => {
   const version = () => `${changed.Version()}:${I18n.Locale().id}:${Theme.Current().id}`
   ctx.AddCommand({ id: "improve", title: t("improve"), section: "prompt", bind: "alt+r", editable: true, run: guard(improve) })
   ctx.AddCommand({ id: "recap", title: t("recap"), section: "session", slash: { name: "recap" }, requiresSession: true, run: guard(recap) })
-  ctx.AddCommand({ id: "settings", title: t("settings"), slash: { name: "quality" }, run: () => { opened = false; Layout.OpenSettings("main") } })
+  ctx.AddCommand({ id: "settings", title: t("settings"), slash: { name: "quality" }, run: () => { opened = false; settingsPage() } })
 
   ctx.AddSlot({ id: "improve", at: "composer.toolbar", order: 10, render: view => {
     const text = Composer.Text(), back = !!original && original.after === text
@@ -129,7 +130,7 @@ export default plugin.defineWindow((ctx) => {
       : null)
   } })
 
-  ctx.AddSettingsPage({ id: "main", title: t("title"), description: t("pageHint"), icon: "checklist", entries: ["ask", "live", "plan", "next", "guard", "gear"].map(id => ({ id, title: t(id) })), render: view => {
+  const settingsPage = together(ctx, { id: "quality", name: () => t("title"), hint: () => t("pageHint"), icon: "checklist", order: 1, entries: () => ["ask", "live", "plan", "next", "guard", "gear"].map(id => ({ id, title: t(id) })), render: view => {
     if (!opened) { opened = true; guard(sync)() }
     return view.Memo("page", version(), () => {
       if (!settings) return ui.row({ w: "full", pad: 24, center: true }, [ui.loader({ size: 16 })])
@@ -139,7 +140,7 @@ export default plugin.defineWindow((ctx) => {
       return ui.col({ w: "full", gap: 24 }, [
         ui.settingsList({ title: t("groupWork") }, [pick("ask", ["off", "balanced", "always"]), flip("live"), flip("plan"), flip("guard")]),
         ui.settingsList({ title: t("groupAfter") }, [pick("next", ["off", "simple", "ai"])]),
-        ui.settingsList({}, [flip("gear")]),
+        ui.settingsList({ title: t("groupWindow") }, [flip("gear")]),
         ui.text(t("costs"), { size: 12, lineHeight: 18, color: "text-weaker", wrap: true }),
       ])
     })
