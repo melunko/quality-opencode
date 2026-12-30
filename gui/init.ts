@@ -1,12 +1,12 @@
 import plugin from "@opencode/plugin"
 import ui from "@opencode/ui"
 
-interface Settings { ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; live: boolean; next: "off" | "simple" | "ai"; language: "en" | "pl" }
+interface Settings { ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; live: boolean; next: "off" | "simple" | "ai"; gear: boolean; language: "en" | "pl" }
 interface Offer { messageID: string; plan: boolean; steps: string[]; asked: string; answered: string; model?: { providerID: string; id: string } }
 interface Shown { sessionId: string; offer: Offer; /** Written by the model instead of the built-in ones. */ ideas?: string[] }
 
 export default plugin.defineWindow((ctx) => {
-  const { Server, Sessions, Composer, Layout, Tabs, Dialog, Toast, I18n, Theme } = ctx.services
+  const { Server, Sessions, Composer, Layout, Tabs, Dialog, Toast, I18n, Theme, Commands, App } = ctx.services
   const t = (key: string, args?: Record<string, unknown>) => I18n.T(key, args)
   const changed = ctx.CreateSignal<[]>()
   let settings: Settings | undefined
@@ -121,16 +121,25 @@ export default plugin.defineWindow((ctx) => {
     })
   } })
 
-  ctx.AddSettingsPage({ id: "main", title: t("title"), description: t("pageHint"), icon: "checklist", entries: ["ask", "live", "plan", "next", "guard"].map(id => ({ id, title: t(id) })), render: view => {
+  // The app's own settings: its command opens them and closes them again
+  ctx.AddSlot({ id: "gear", at: "titlebar.end", order: 10, render: view => {
+    const inside = App.Route().kind === "settings"
+    return view.Memo("gear", `${version()}:${inside}`, () => settings?.gear
+      ? ui.iconButton({ key: "quality-gear", icon: "settings-gear", size: "normal", variant: "ghost-muted", label: t("openSettings"), help: t("openSettings"), keybind: "settings", pressed: inside, onPress: view.Handler(() => { Commands.Run("settings") }) })
+      : null)
+  } })
+
+  ctx.AddSettingsPage({ id: "main", title: t("title"), description: t("pageHint"), icon: "checklist", entries: ["ask", "live", "plan", "next", "guard", "gear"].map(id => ({ id, title: t(id) })), render: view => {
     if (!opened) { opened = true; guard(sync)() }
     return view.Memo("page", version(), () => {
       if (!settings) return ui.row({ w: "full", pad: 24, center: true }, [ui.loader({ size: 16 })])
       const current = settings
-      const flip = (id: "live" | "plan" | "guard") => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.switch({ key: `quality-set-${id}`, label: t(id), checked: current[id], onChange: view.Handler(event => guard(() => sync({ [id]: event.checked === true }))()) }))
+      const flip = (id: "live" | "plan" | "guard" | "gear") => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.switch({ key: `quality-set-${id}`, label: t(id), checked: current[id], onChange: view.Handler(event => guard(() => sync({ [id]: event.checked === true }))()) }))
       const pick = <K extends "ask" | "next">(id: K, values: Settings[K][]) => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.select({ key: `quality-set-${id}`, value: current[id], options: values.map(value => ({ value, label: t(`${id}.${value}`) })), onChange: view.Handler(event => guard(() => sync({ [id]: event.value }))()) }))
       return ui.col({ w: "full", gap: 24 }, [
         ui.settingsList({ title: t("groupWork") }, [pick("ask", ["off", "balanced", "always"]), flip("live"), flip("plan"), flip("guard")]),
         ui.settingsList({ title: t("groupAfter") }, [pick("next", ["off", "simple", "ai"])]),
+        ui.settingsList({}, [flip("gear")]),
         ui.text(t("costs"), { size: 12, lineHeight: 18, color: "text-weaker", wrap: true }),
       ])
     })

@@ -45,5 +45,8 @@
   "groupAfter": "Po każdej turze",
   "pageHint": "Agent pyta, planuje i pokazuje, co robi.",
   "costs": "Kroki pisane przez model AI, „Popraw moją wiadomość” i przypomnienie rozmowy wysyłają po jednym dodatkowym zapytaniu do Twojego modelu. Przypomnienie czyta całą rozmowę. Reszta jest darmowa, choć pytania i kroki dopisują krótkie instrukcje do każdego zapytania.",
-  "noServer": "Serwerowa część moda nie działa. Uruchom OpenCode ponownie."
+  "noServer": "Serwerowa część moda nie działa. Uruchom OpenCode ponownie.",
+  "gear": "Przycisk ustawień na górnym pasku",
+  "gearHint": "Otwiera i zamyka ustawienia aplikacji.",
+  "openSettings": "Ustawienia"
 }

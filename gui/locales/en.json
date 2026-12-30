@@ -45,5 +45,8 @@
   "groupAfter": "After a turn",
   "pageHint": "The agent asks, plans and shows what it does.",
   "costs": "Next steps by the AI model, “Improve my message” and the recap each send one extra request to the model you use. The recap reads the whole conversation. Everything else is free, though questions and steps add short instructions to each request.",
-  "noServer": "The server part of the mod is not running. Restart OpenCode."
+  "noServer": "The server part of the mod is not running. Restart OpenCode.",
+  "gear": "Settings button in the title bar",
+  "gearHint": "Opens and closes the settings of the app.",
+  "openSettings": "Settings"
 }

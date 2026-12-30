@@ -30,6 +30,7 @@ every start and once a day. To uninstall, remove the line. All three mods at onc
 | **Improve my message** | The wand in the message field or `Alt+R` rewrites your message clearly. Press it again to get the original back. |
 | **Safety net** | Asks before commands that delete folders or force a deletion, rewrite history, throw away uncommitted work, drop data or publish, and says why. |
 | **Where were we?** | `/recap` sums up a conversation you come back to. |
+| **Settings button** | A gear at the end of the title bar opens and closes the settings of the app. |
 
 ![A finished plan waits for your yes](docs/plan.png)
 
