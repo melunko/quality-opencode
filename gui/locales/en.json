@@ -26,6 +26,8 @@
   "why": "Explain what went wrong",
   "finish": "Finish the remaining steps",
   "restore": "Bring my original back",
+  "askMode": "Ask mode beside Build and Plan",
+  "askModeHint": "Only a conversation: the model thinks, answers and asks. It reads nothing in the project, changes nothing and runs nothing.",
   "ask": "Questions before work",
   "askHint": "The agent asks before it guesses what you meant.",
   "ask.off": "Never",

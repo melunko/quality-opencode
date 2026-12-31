@@ -25,6 +25,7 @@ every start and once a day. To uninstall, remove the line. All three mods at onc
 | --- | --- |
 | **It asks instead of guessing** | When a choice only you can make would change the result, the agent first asks up to three short questions with ready answers. |
 | **Notes while it works** | The agent says what it is about to do, and then what it found, what looks wrong and what comes next. After five steps in silence the mod asks it for a note. |
+| **Ask mode** | Ask beside Build and Plan: the model only thinks, answers and asks. It has no tools, so it reads nothing in the project, changes nothing and runs nothing. |
 | **Steps** | In work with three or more parts the agent writes a checklist and ticks it off. |
 | **Plan approval** | A finished plan gets buttons: build it, build it in a new conversation, or keep planning. |
 | **Next steps** | After a turn: show the changes, run the tests, commit. Optionally written by the AI model. |
@@ -51,6 +52,7 @@ them. In Polish when the app is, otherwise in English.
 - The steps come from the model, through OpenCode's own checklist tool, `todowrite`. If you switched that on yourself with `experimental.todo`, the original stays.
 - Rewriting, recap and AI-written next steps send text to the model you already use, one extra request each. A recap reads the whole conversation, so a long one costs more. The built-in next steps are free.
 - Questions, notes and steps are on from the start. Together they add about 500 tokens to each request, and a few sentences to the agent's work. The request to ask or to write a note, about 50 tokens each time, stays in what the model reads, and you do not see it. Were it gone from the next request, some providers would charge the full price for the whole conversation again and Claude would lose what it thought.
+- **Ask mode starts light.** Without tools a question costs less. Changing to or from Ask in a long conversation makes the model read all of it once at full price, because its list of tools changes.
 - **DeepSeek works in silence.** What it writes beside a tool call often gets lost on the way, or the call itself breaks. So it gets an `a_note` field in the tools, about 500 more tokens per request, and the mod shows you such a note every few steps. Other silent models are only reminded, and Nemotron 3 Ultra often ignores that.
 - How well a model asks depends on the model. We gave four models (DeepSeek V4.1 Flash, Nemotron 3 Ultra, Particle 1, Claude Haiku 5.5) three small tasks that leave a choice open. With the mod they asked in 44 of 47 runs, without it in 2 of 18. Tasks that left nothing open brought no question.
 - The words about notes are the ones DeepSeek gives [its own agent](https://github.com/deepseek-ai/deepseek-harness); OpenCode itself tells DeepSeek nothing about them.

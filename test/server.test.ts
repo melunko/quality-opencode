@@ -8,16 +8,16 @@ async function start(saved: object = {}) {
   let stored: unknown = { ask: "off", ...saved }
   const hooks = new Map<string, (event: any) => unknown>(), tools = new Map<string, unknown>()
   const hook = (domain: string) => async (name: string, run: (event: any) => unknown) => { hooks.set(`${domain}.${name}`, run) }
-  let rpc: any
+  let rpc: any, reloads = 0
   await plugin.setup({ location: { directory: process.cwd() },
     storage: { get: async () => stored, set: async (_key: string, value: unknown) => { stored = value } },
     session: { hook: hook("session"), context: async () => [{ id: "m1", type: "user" }, { id: "m2", type: "synthetic" }, { id: "m3", type: "user" }] }, permission: { hook: hook("permission") },
     tool: { hook: hook("tool"), transform: async (run: (editor: unknown) => void) => run({ get: (id: string) => tools.get(id), add: (tool: { name: string }) => tools.set(tool.name, tool) }) },
-    agent: { get: async ({ agentID }: { agentID: string }) => ({ data: { mode: agentID === "helper" ? "subagent" : "primary" } }) },
+    agent: { transform: async () => {}, reload: async () => { reloads++ }, get: async ({ agentID }: { agentID: string }) => ({ data: { mode: agentID === "helper" ? "subagent" : "primary" } }) },
     event: { subscribe: async function* () {} }, rpc: { register: async (_definition: unknown, methods: unknown) => { rpc = methods } },
   } as never)
   const fire = async <Event,>(name: string, event: Event) => { await hooks.get(name)!(event); return event }
-  return { fire, rpc, change: (value: object) => { stored = { ...stored as object, ...value } } }
+  return { fire, rpc, reloads: () => reloads, change: (value: object) => { stored = { ...stored as object, ...value } } }
 }
 type Check = { action: string; resources: string[]; effect: string; message?: string; source?: { id: string } }
 const shell = (effect: string, resources: string[], id?: string): Check => ({ action: "shell", resources, effect, ...(id ? { source: { id } } : {}) })
@@ -53,6 +53,18 @@ test("planning and building start the same way, a helper is left alone, and swit
   await rpc.settings({ change: { live: false, notes: false } }, { error: assert.fail })
   const less = await request("build")
   assert.ok(!(stepsTool.name in less.tools)); assert.doesNotMatch(less.system[0]!.text, /todowrite|update/); assert.doesNotMatch(last(less), /system-update/)
+})
+test("Ask mode has no tool but the question, whatever the configuration allows, and the list of agents follows its switch", async () => {
+  const { fire, rpc, reloads, change } = await start({ ask: "balanced" })
+  for (const kind of ["context", "compaction", "generate"]) {
+    const event = await fire(`session.${kind}`, { agent: "ask", sessionID: "s", model: { providerID: "p", id: "deepseek" }, system: [], messages: [{ id: "m1", role: "user", content: [] }], tools: { question: {}, edit: {}, shell: {}, mcp_anything: {}, [stepsTool.name]: {} } })
+    assert.deepEqual([Object.keys(event.tools), event.system, event.messages[0]!.content], [["question"], [], []])
+  }
+  const call = (agent: string, tool: string) => fire("tool.execute.before", { agent, tool, id: "1", input: {} })
+  await assert.rejects(call("ask", "write"), /Build/); await call("ask", "question"); await call("build", "write")
+  await rpc.settings({ change: { askMode: false } }, { error: assert.fail }); assert.equal(reloads(), 1)
+  await rpc.settings({}, { error: assert.fail }); assert.equal(reloads(), 1, "nothing changed"); await call("ask", "write") // now an agent of the user, if there is one
+  change({ askMode: true }); await fire("session.prompt", {}); assert.equal(reloads(), 2, "switched in another folder")
 })
 test("DeepSeek gets a field for its notes where they can be read out, and no other model does", async () => {
   const { fire } = await start()

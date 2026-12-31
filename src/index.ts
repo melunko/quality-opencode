@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin"
 import type { SessionContext } from "@opencode/plugin/promise/session"
 import { build, offerFor } from "./after.ts"
 import { addField, aloud } from "./aloud.ts"
+import { addAsk, askAgent, askRefusal, askTool } from "./ask.ts"
 import { findGit, GitProblem, repository, type Action } from "./git.ts"
 import { danger, type Danger } from "./guard.ts"
 import { translator } from "./i18n.ts"
@@ -20,6 +21,16 @@ export default Plugin.define({
     // Every open folder has its own instance of this plugin and all share one storage, so read before deciding anything.
     const load = async () => { settings = normalize(await ctx.storage.get("settings")) }
     await load()
+    let askMode = settings!.askMode
+    await ctx.agent.transform(editor => { if (askMode) addAsk(editor) })
+    /** The list of agents is made once, so it has to be made again after the switch, also when that happened in another folder. */
+    const refresh = async () => {
+      await load()
+      if (askMode === settings.askMode) return
+      askMode = settings.askMode
+      await ctx.agent.reload()
+    }
+    await ctx.session.hook("prompt", refresh)
     const answer = (request: { error: (code: "operation_failed", message: string, data: {}) => any }, run: () => Promise<{ text: string }>) =>
       run().then(({ text }) => ({ text: text.trim() }), error => request.error("operation_failed", error?.message || "Failed", {}))
 
@@ -32,8 +43,10 @@ export default Plugin.define({
     const isMute = (model: Model) => /deepseek/i.test(model.id) && !unreadable.has(full(model))
     /** What every request about a conversation has in common. It is the same for planning, building and the summary, or the model would read the whole conversation again at full price. */
     const prepare = async (event: SessionContext, working = false): Promise<void> => {
-      await load()
       const { agent } = event
+      // Without tools there is no work to talk about, so the rest does not concern it. The user's configuration may allow it more than ask.ts does.
+      if (askMode && agent === askAgent) { for (const name of Object.keys(event.tools)) if (name !== askTool) delete event.tools[name]; return }
+      await load()
       if (!subagents.has(agent)) subagents.set(agent, await ctx.agent.get({ agentID: agent }).then(reply => reply.data.mode === "subagent", () => false))
       const direct = !subagents.get(agent)
       if (ours && !(direct && settings.live)) delete event.tools[stepsTool.name]
@@ -76,6 +89,7 @@ export default Plugin.define({
       event.message ??= translator(settings.language)(`danger.${found}`)
     })
     await ctx.tool.hook("execute.before", event => {
+      if (askMode && event.agent === askAgent && event.tool !== askTool) throw new Error(askRefusal)
       const line = event.tool === "shell" && (event.input as { command?: unknown } | null)?.command
       const found = typeof line === "string" && danger(line)
       if (found) risky.set(event.id, found)
@@ -98,7 +112,8 @@ export default Plugin.define({
         const { change } = value as { change?: Partial<Settings> }
         try {
           await load()
-          if (change) { settings = normalize({ ...settings, ...change }); await ctx.storage.set("settings", { ...settings }) }
+          if (change) await ctx.storage.set("settings", { ...normalize({ ...settings, ...change }) })
+          await refresh()
           return { settings: { ...settings } }
         } catch (error) { return request.error("operation_failed", error instanceof Error ? error.message : "Failed", {}) }
       },
@@ -124,8 +139,8 @@ export default Plugin.define({
       },
       improve: (value, request) => { const { text, model } = value as { text: string; model?: Model }; return answer(request, () => ctx.experimental.generate.text({ prompt: improvePrompt(text), model }, { signal: request.signal })) },
       next: async (value, request) => {
-        const { asked, answered, model } = value as { asked: string; answered: string; model?: Model }
-        try { return { ideas: parseNext((await ctx.experimental.generate.text({ prompt: nextPrompt(asked, answered), model }, { signal: request.signal })).text) } }
+        const { asked, answered, talk, model } = value as { asked: string; answered: string; talk?: boolean; model?: Model }
+        try { return { ideas: parseNext((await ctx.experimental.generate.text({ prompt: nextPrompt(asked, answered, talk), model }, { signal: request.signal })).text) } }
         catch (error) { return request.error("operation_failed", (error as Error)?.message || "Failed", {}) }
       },
       recap: (value, request) => { const { sessionID } = value as { sessionID: string }; return answer(request, () => ctx.session.generate({ sessionID, prompt: recapPrompt }, { signal: request.signal })) },

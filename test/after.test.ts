@@ -21,6 +21,7 @@ test("what is offered depends on the turn", async () => {
   const steps = async (answer: object, failed = false, change = {}) => (await offerFor(conversation(answer).session, { ...defaults, ...change }, "s", failed))?.steps
   assert.deepEqual((await steps({ content: [edit, { type: "text", text: "Zmienione." }] }))!.slice(0, 2), ["see", "test"])
   assert.deepEqual(await steps({ content: [{ type: "text", text: "Mam to zrobić?" }] }), ["doIt", "simpler"])
+  assert.deepEqual(await steps({ agent: "ask", content: [{ type: "text", text: "Mam to zrobić?" }] }), ["simpler"], "Ask mode can do nothing")
   assert.deepEqual(await steps({}, true), ["again", "why"])
   assert.equal(await steps({}, false, { next: "off" }), undefined)
   assert.equal(await offerFor(conversation({}, { parentID: "p" }).session, defaults, "s", false), undefined, "not in a helper's conversation")

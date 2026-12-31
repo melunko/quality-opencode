@@ -4,8 +4,8 @@ import { gitPanel } from "./git"
 import { together } from "./together"
 import { work, type WorkSettings } from "./work"
 
-interface Settings extends WorkSettings { ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; notes: boolean; live: boolean; next: "off" | "simple" | "ai"; git: boolean; gear: boolean; language: "en" | "pl" }
-interface Offer { messageID: string; plan: boolean; steps: string[]; asked: string; answered: string; model?: { providerID: string; id: string } }
+interface Settings extends WorkSettings { askMode: boolean; ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; notes: boolean; live: boolean; next: "off" | "simple" | "ai"; git: boolean; gear: boolean; language: "en" | "pl" }
+interface Offer { messageID: string; plan: boolean; talk?: boolean; steps: string[]; asked: string; answered: string; model?: { providerID: string; id: string } }
 interface Shown { sessionId: string; offer: Offer; /** Written by the model instead of the built-in ones. */ ideas?: string[] }
 
 export default plugin.defineWindow((ctx) => {
@@ -50,7 +50,7 @@ export default plugin.defineWindow((ctx) => {
     shown = { sessionId, offer }
     changed.Fire()
     if (offer.plan || failed || settings?.next !== "ai") return
-    const { ideas } = await ask<{ ideas: string[] }>("next", { asked: offer.asked, answered: offer.answered, ...(offer.model ? { model: offer.model } : {}) })
+    const { ideas } = await ask<{ ideas: string[] }>("next", { asked: offer.asked, answered: offer.answered, ...(offer.talk ? { talk: true } : {}), ...(offer.model ? { model: offer.model } : {}) })
     if (mine === revision && ideas.length) { shown = { sessionId, offer, ideas: ideas.slice(0, offer.steps.includes("see") ? 2 : 3) }; changed.Fire() }
   }
   function fill(sessionId: string, text: string) {
@@ -142,15 +142,15 @@ export default plugin.defineWindow((ctx) => {
 
   gitPanel(ctx, { t, ask, on: () => settings?.git ?? true })
 
-  const settingsPage = together(ctx, { id: "quality", name: () => t("title"), hint: () => t("pageHint"), icon: "checklist", order: 1, entries: () => ["ask", "notes", "live", "plan", "next", "guard", "work", "chatPictures", "git", "gear"].map(id => ({ id, title: t(id) })), render: view => {
+  const settingsPage = together(ctx, { id: "quality", name: () => t("title"), hint: () => t("pageHint"), icon: "checklist", order: 1, entries: () => ["askMode", "ask", "notes", "live", "plan", "next", "guard", "work", "chatPictures", "git", "gear"].map(id => ({ id, title: t(id) })), render: view => {
     if (!opened) { opened = true; guard(sync)() }
     return view.Memo("page", version(), () => {
       if (!settings) return ui.row({ w: "full", pad: 24, center: true }, [ui.loader({ size: 16 })])
       const current = settings
-      const flip = (id: "notes" | "live" | "plan" | "guard" | "git" | "gear" | "work" | "workPictures" | "workEdits" | "workCommands" | "workReads" | "workOpen" | "chatPictures") => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.switch({ key: `quality-set-${id}`, label: t(id), checked: current[id], onChange: view.Handler(event => guard(() => sync({ [id]: event.checked === true }))()) }))
+      const flip = (id: "askMode" | "notes" | "live" | "plan" | "guard" | "git" | "gear" | "work" | "workPictures" | "workEdits" | "workCommands" | "workReads" | "workOpen" | "chatPictures") => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.switch({ key: `quality-set-${id}`, label: t(id), checked: current[id], onChange: view.Handler(event => guard(() => sync({ [id]: event.checked === true }))()) }))
       const pick = <K extends "ask" | "next" | "workSize">(id: K, values: Settings[K][]) => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.select({ key: `quality-set-${id}`, value: current[id], options: values.map(value => ({ value, label: t(`${id}.${value}`) })), onChange: view.Handler(event => guard(() => sync({ [id]: event.value }))()) }))
       return ui.col({ w: "full", gap: 24 }, [
-        ui.settingsList({ title: t("groupWork") }, [pick("ask", ["off", "balanced", "always"]), flip("notes"), flip("live"), flip("plan"), flip("guard")]),
+        ui.settingsList({ title: t("groupWork") }, [flip("askMode"), pick("ask", ["off", "balanced", "always"]), flip("notes"), flip("live"), flip("plan"), flip("guard")]),
         ui.settingsList({ title: t("groupAfter") }, [pick("next", ["off", "simple", "ai"])]),
         ui.settingsList({ title: t("workTitle") }, [flip("work"), ...(current.work ? [flip("workPictures"), flip("workEdits"), flip("workCommands"), flip("workReads"), flip("workOpen"), pick("workSize", ["third", "half", "most"]), ui.settingsRow({ id: "textOnly", title: t("textOnly"), description: t("textOnlyHint") }, ui.button({ key: "quality-text-only", text: t("textOnlyOpen"), size: "normal", variant: "outline", onPress: view.Handler(() => Layout.OpenSettings()) })), flip("chatPictures")] : [])]),
         ui.settingsList({ title: t("groupWindow") }, [flip("git"), flip("gear")]),

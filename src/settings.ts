@@ -1,4 +1,6 @@
 export interface Settings {
+  /** Ask beside Build and Plan: an agent that only talks. */
+  askMode: boolean
   /** How readily the agent asks before it starts. */
   ask: "off" | "balanced" | "always"
   /** Ask before commands that destroy work. */
@@ -28,13 +30,13 @@ export interface Settings {
   /** The language of the app, for the texts the server writes. */
   language: "en" | "pl"
 }
-export const defaults: Settings = { ask: "balanced", guard: true, plan: true, notes: true, live: true, next: "simple", git: true, gear: true, work: true, workPictures: true, workEdits: true, workCommands: true, workReads: true, workOpen: true, workSize: "half", chatPictures: false, language: "en" }
+export const defaults: Settings = { askMode: true, ask: "balanced", guard: true, plan: true, notes: true, live: true, next: "simple", git: true, gear: true, work: true, workPictures: true, workEdits: true, workCommands: true, workReads: true, workOpen: true, workSize: "half", chatPictures: false, language: "en" }
 export function normalize(value: unknown): Settings {
   const input = (value && typeof value === "object" ? value : {}) as Partial<Settings>
   const pick = <T extends string>(item: unknown, allowed: readonly T[], fallback: T) => allowed.includes(item as T) ? item as T : fallback
   const flag = (item: unknown, fallback: boolean) => typeof item === "boolean" ? item : fallback
   return {
-    ask: pick(input.ask, ["off", "balanced", "always"], defaults.ask), guard: flag(input.guard, true), plan: flag(input.plan, true), notes: flag(input.notes, true), live: flag(input.live, true),
+    askMode: flag(input.askMode, true), ask: pick(input.ask, ["off", "balanced", "always"], defaults.ask), guard: flag(input.guard, true), plan: flag(input.plan, true), notes: flag(input.notes, true), live: flag(input.live, true),
     next: pick(input.next, ["off", "simple", "ai"], defaults.next), git: flag(input.git, true), gear: flag(input.gear, true),
     work: flag(input.work, true), workPictures: flag(input.workPictures, true), workEdits: flag(input.workEdits, true), workCommands: flag(input.workCommands, true), workReads: flag(input.workReads, true),
     workOpen: flag(input.workOpen, true), workSize: pick(input.workSize, ["third", "half", "most"], defaults.workSize), chatPictures: flag(input.chatPictures, false), language: pick(input.language, ["en", "pl"], defaults.language),

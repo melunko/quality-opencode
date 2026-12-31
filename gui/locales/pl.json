@@ -26,6 +26,8 @@
   "why": "Wyjaśnij, co poszło nie tak",
   "finish": "Dokończ pozostałe kroki",
   "restore": "Przywróć mój oryginał",
+  "askMode": "Tryb Ask obok Build i Plan",
+  "askModeHint": "Tylko rozmowa: model myśli, odpowiada i pyta. Niczego nie czyta z projektu, nie zmienia i nie uruchamia.",
   "ask": "Pytania przed pracą",
   "askHint": "Agent pyta, zanim zacznie zgadywać, o co chodzi.",
   "ask.off": "Nigdy",

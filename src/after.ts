@@ -1,13 +1,14 @@
 import { existsSync } from "node:fs"
 import path from "node:path"
 import type { Plugin } from "@opencode/plugin"
+import { askAgent } from "./ask.ts"
 import { openSteps, type Message } from "./steps.ts"
 import { looksLikePlan } from "./prompts.ts"
 import type { Settings } from "./settings.ts"
 
 type Session = Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0]["session"]
 /** What the window offers after a turn. Steps are keys of its texts; "see" opens the changes. */
-export interface Offer { messageID: string; plan: boolean; steps: string[]; asked: string; answered: string; model?: { providerID: string; id: string } }
+export interface Offer { messageID: string; plan: boolean; /** Ask mode, which can carry nothing out. */ talk?: boolean; steps: string[]; asked: string; answered: string; model?: { providerID: string; id: string } }
 
 const versioned = (directory: string): boolean => existsSync(path.join(directory, ".git")) || path.dirname(directory) !== directory && versioned(path.dirname(directory))
 const textOf = (message: { content: readonly { type: string }[] }) => message.content.flatMap(part => part.type === "text" ? [(part as unknown as { text: string }).text] : []).join("\n")
@@ -22,9 +23,10 @@ export async function offerFor(session: Session, settings: Settings, sessionID: 
   if (!failed && last.agent === "plan" && settings.plan && looksLikePlan(answered)) return { ...base, plan: true, steps: [] }
   if (settings.next === "off") return
   const edited = turn.some(message => message.content.some(part => part.type === "tool" && ["edit", "write", "patch"].includes(part.name)))
-  const unfinished = settings.live && openSteps(messages as unknown as Message[]) ? ["finish"] : []
-  const question = last.agent !== "plan" && (answered.trim().split(/\n\s*\n/).at(-1) ?? "").includes("?")
-  return { ...base, steps: [...unfinished, ...failed ? ["again", "why"] : edited ? ["see", "test", ...versioned(info.location.directory) ? ["commit"] : []] : question ? ["doIt", "simpler"] : ["simpler"]].slice(0, 3) }
+  const works = last.agent !== askAgent
+  const unfinished = works && settings.live && openSteps(messages as unknown as Message[]) ? ["finish"] : []
+  const question = works && last.agent !== "plan" && (answered.trim().split(/\n\s*\n/).at(-1) ?? "").includes("?")
+  return { ...base, ...(works ? {} : { talk: true }), steps: [...unfinished, ...failed ? ["again", "why"] : edited ? ["see", "test", ...versioned(info.location.directory) ? ["commit"] : []] : question ? ["doIt", "simpler"] : ["simpler"]].slice(0, 3) }
 }
 /** Starts building an approved plan, here or in a new conversation. Undefined when the conversation has moved on since. */
 export async function build(session: Session, input: { sessionID: string; messageID: string; fresh: boolean }, texts: { here: string; fresh: string }): Promise<string | undefined> {
