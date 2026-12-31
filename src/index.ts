@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin"
 import type { SessionContext } from "@opencode/plugin/promise/session"
 import { build, offerFor } from "./after.ts"
 import { addField, aloud } from "./aloud.ts"
+import { findGit, GitProblem, repository, type Action } from "./git.ts"
 import { danger, type Danger } from "./guard.ts"
 import { translator } from "./i18n.ts"
 import { addNotes, type Sent } from "./notes.ts"
@@ -80,7 +81,19 @@ export default Plugin.define({
       if (found) risky.set(event.id, found)
     })
     await ctx.tool.hook("execute.after", event => { risky.delete(event.id) })
+    // The GitHub panel. What went wrong is an answer too: the window has the words for it.
+    const { directory } = ctx.location
+    let git: ReturnType<typeof repository> | undefined
+    const inGit = async (run: (git: ReturnType<typeof repository>) => Promise<object>) => {
+      try {
+        const program = git ? "" : await findGit(directory)
+        if (!git && !program) throw new GitProblem("noGit")
+        return await run(git ??= repository(program!, directory))
+      } catch (error) { return { problem: error instanceof GitProblem ? error.problem : "failed", detail: error instanceof Error ? error.message : "" } }
+    }
     await ctx.rpc.register(QualityRPC, {
+      git: value => { const { count, branch, look } = value as { count?: number; branch?: string; look?: boolean }; return inGit(async git => { if (look) await git.look(); return { state: { ...await git.state(count, branch) } } }) },
+      gitDo: value => { const { action, name } = value as { action: Action; name?: string }; return inGit(async git => { const branch = await git.act(action, name); return branch ? { branch } : {} }) },
       settings: async (value, request) => {
         const { change } = value as { change?: Partial<Settings> }
         try {

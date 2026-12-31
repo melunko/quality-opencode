@@ -1,6 +1,6 @@
 {
   "name": "quality-opencode",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "type": "module",
   "description": "Everyday comfort for the OpenCode desktop app: questions instead of guesses, steps, plan approval, next steps, better prompts and a safety net.",
   "keywords": ["opencode", "opencode-plugin", "opencode-desktop", "quality-of-life", "ux", "plan-mode", "productivity"],
