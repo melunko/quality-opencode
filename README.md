@@ -17,7 +17,7 @@ Requires the [OpenCode desktop app](https://opencode.ai/download) 2.7 or newer a
 ```
 
 Restart OpenCode and allow the mod when it asks. Everything works at once. `#main` keeps it up to date: OpenCode looks for a new version at
-every start and once a day. To uninstall, remove the line. All three mods at once: [opencode-mods](https://github.com/melunko/opencode-mods).
+every start and once a day. To uninstall, remove the line. All my mods with one command: [opencode-mods](https://github.com/melunko/opencode-mods).
 
 ## What it does
 

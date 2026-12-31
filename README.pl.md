@@ -17,7 +17,7 @@ Wymaga [aplikacji desktopowej OpenCode](https://opencode.ai/download) 2.7 lub no
 ```
 
 Uruchom OpenCode ponownie i zezwól na mod, gdy zapyta. Wszystko działa od razu. `#main` dba o aktualizacje: OpenCode szuka nowej wersji przy
-każdym starcie i raz dziennie. Żeby odinstalować, usuń ten wpis. Wszystkie trzy mody naraz: [opencode-mods](https://github.com/melunko/opencode-mods).
+każdym starcie i raz dziennie. Żeby odinstalować, usuń ten wpis. Wszystkie moje mody jedną komendą: [opencode-mods](https://github.com/melunko/opencode-mods).
 
 ## Co robi
 
