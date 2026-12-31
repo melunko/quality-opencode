@@ -175,6 +175,8 @@
   "git.badName": "This branch name is not allowed.",
   "git.elsewhere": "This branch is open in another folder.",
   "git.gone": "This is no longer here. The list has been refreshed.",
+  "git.loose": "These commits belong to no branch, so nothing would lead back to them. Make a new branch first.",
+  "git.shallow": "Only the newest part of this project's history is here, so this commit can't be undone.",
   "git.trunk": "The main branch cannot be undone.",
   "git.slow": "Git did not answer in time.",
   "git.failed": "Git reported an error.",

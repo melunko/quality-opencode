@@ -2,7 +2,7 @@ import { Plugin } from "@opencode/plugin"
 import type { SessionContext } from "@opencode/plugin/promise/session"
 import { build, offerFor } from "./after.ts"
 import { addField, aloud } from "./aloud.ts"
-import { addAsk, askAgent, askRefusal, askTool } from "./ask.ts"
+import { addAsk, isTheirs, askAgent, askRefusal, askTool } from "./ask.ts"
 import { findGit, GitProblem, repository, type Action } from "./git.ts"
 import { danger, type Danger } from "./guard.ts"
 import { translator } from "./i18n.ts"
@@ -21,13 +21,16 @@ export default Plugin.define({
     // Every open folder has its own instance of this plugin and all share one storage, so read before deciding anything.
     const load = async () => { settings = normalize(await ctx.storage.get("settings")) }
     await load()
-    let askMode = settings!.askMode
+    let askMode = settings!.askMode, theirs = false
     await ctx.agent.transform(editor => { if (askMode) addAsk(editor) })
     /** The list of agents is made once, so it has to be made again after the switch, also when that happened in another folder. */
     const refresh = async () => {
       await load()
-      if (askMode === settings.askMode) return
-      askMode = settings.askMode
+      // Their own agent only shows after the start, and then stays as they made it.
+      if (askMode && !theirs) theirs = await ctx.agent.get({ agentID: askAgent }).then(({ data }) => isTheirs(data), () => false)
+      const wanted = settings.askMode && !theirs
+      if (askMode === wanted) return
+      askMode = wanted
       await ctx.agent.reload()
     }
     await ctx.session.hook("prompt", refresh)
@@ -106,7 +109,7 @@ export default Plugin.define({
       } catch (error) { return { problem: error instanceof GitProblem ? error.problem : "failed", detail: error instanceof Error ? error.message : "" } }
     }
     await ctx.rpc.register(QualityRPC, {
-      git: value => { const { count, branch, look } = value as { count?: number; branch?: string; look?: boolean }; return inGit(async git => { if (look) await git.look(); return { state: { ...await git.state(count, branch) } } }) },
+      git: value => { const { count, branch, look } = value as { count?: number; branch?: string; look?: boolean }; return inGit(async git => { if (look) await git.look().catch(() => {}); return { state: { ...await git.state(count, branch) } } }) },
       gitDo: value => { const { action, name } = value as { action: Action; name?: string }; return inGit(async git => { const branch = await git.act(action, name); return branch ? { branch } : {} }) },
       settings: async (value, request) => {
         const { change } = value as { change?: Partial<Settings> }

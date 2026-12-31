@@ -181,6 +181,8 @@
   "git.badName": "Taka nazwa brancha nie jest dozwolona.",
   "git.elsewhere": "Ten branch jest otwarty w innym folderze.",
   "git.gone": "Tego już tu nie ma. Lista została odświeżona.",
+  "git.loose": "Te commity nie należą do żadnego brancha i nie byłoby do nich powrotu. Najpierw zrób nowy branch.",
+  "git.shallow": "Jest tu tylko najnowsza część historii projektu, więc tego commita nie da się cofnąć.",
   "git.trunk": "Głównego brancha nie można cofnąć.",
   "git.slow": "Git nie odpowiedział na czas.",
   "git.failed": "Git zgłosił błąd.",

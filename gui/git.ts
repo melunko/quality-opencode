@@ -93,7 +93,12 @@ export function gitPanel(ctx: WindowContext, { t, ask, on }: Tools) {
     }
   })
 
-  function act(action: string, name?: string, done?: () => void) {
+  /** Clears what was just used, in its own project, unless something else was typed meanwhile. */
+  function used(at: string, field: "message" | "name", text: string) {
+    const editor = field === "message" ? message : fresh, one = folder(at)
+    if (at === shown) { if (editor.Text().trim() === text) editor.SetText("") } else if (one[field].trim() === text) one[field] = ""
+  }
+  function act(action: string, name?: string, done?: (at: string) => void) {
     const at = shown
     if (working) return
     const tell = (text: string, bad = true) => { folder(at).note = { text, bad } }
@@ -104,7 +109,7 @@ export function gitPanel(ctx: WindowContext, { t, ask, on }: Tools) {
       try {
         const answer = await ask<{ branch?: string; problem?: string; detail?: string }>("gitDo", { action, ...(name ? { name } : {}) }, 320, at)
         if (answer.problem) tell(said(answer.problem, answer.detail))
-        else { Object.assign(folder(at), { picked: undefined, free: false }); done?.(); if (action === "restore" && answer.branch) tell(t("git.restoredAs", { name: answer.branch }), false) }
+        else { Object.assign(folder(at), { picked: undefined, free: false }); done?.(at); if (action === "restore" && answer.branch) tell(t("git.restoredAs", { name: answer.branch }), false) }
         await refresh(at, answer.problem === "newer") // so that there is something to fetch
       } catch (error) { tell((error as Error).message) } finally { working = ""; changed.Fire() }
     })
@@ -198,7 +203,7 @@ export function gitPanel(ctx: WindowContext, { t, ask, on }: Tools) {
     const current = state.branches.find(item => item.name === state.branch), node = own.picked ? own.tree?.nodes.find(item => item.key === own.picked!.key) : own.tree?.nodes.find(item => item.here || item.key === state.at), at = own.picked?.branch ?? (own.picked ? node?.tips[0]?.name : undefined), other = own.picked && at !== state.branch ? at : undefined
     const drop = (name: string) => sure(t("git.dropTitle", { name }), t(state.branches.find(item => item.name === name)?.remote ? "git.dropSent" : "git.dropBody"), t("git.drop"), () => act("drop", name), true)
     const head = current && state.commits.find(item => item.hash === current.tip), typed = fresh.Text().trim(), words = message.Text().trim(), born = state.commits.length > 0
-    const make = () => { if (typed) act("create", typed, () => { fresh.SetText(""); own.naming = false }) }, save = () => { if (words) act("commit", words, () => message.SetText("")) }
+    const make = () => { if (typed) act("create", typed, at => { used(at, "name", typed); own.naming = false }) }, save = () => { if (words) act("commit", words, at => used(at, "message", words)) }
     const usual = !own.picked || at === state.branch
     const buttons = own.naming ? [button("create", t("git.create"), make, { main: true, off: !typed, sign: BRANCH }), button("cancel", t("git.cancel"), () => { own.naming = false; changed.Fire() })]
       : other ? [...(other !== state.trunk ? [button("drop", t("git.drop"), () => drop(other))] : []), button("switch", t("git.switch"), () => act("switch", other), { main: true })]

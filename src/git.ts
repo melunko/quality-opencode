@@ -28,7 +28,7 @@ export interface State {
   undone?: Undone
 }
 /** Why nothing could be shown or done. The window has a sentence for each. */
-export type Problem = "noGit" | "noRepo" | "unsafe" | "unfinished" | "dirty" | "detached" | "nothing" | "noRemote" | "newer" | "conflict" | "offline" | "login" | "identity" | "busy" | "exists" | "badName" | "elsewhere" | "gone" | "trunk" | "slow" | "failed"
+export type Problem = "noGit" | "noRepo" | "unsafe" | "unfinished" | "dirty" | "detached" | "nothing" | "noRemote" | "newer" | "conflict" | "offline" | "login" | "identity" | "busy" | "exists" | "badName" | "elsewhere" | "gone" | "trunk" | "loose" | "shallow" | "slow" | "failed"
 export class GitProblem extends Error { constructor(readonly problem: Problem, detail = "") { super(detail) } }
 export type Action = "commit" | "send" | "fetch" | "create" | "switch" | "undo" | "drop" | "restore"
 
@@ -92,12 +92,14 @@ export function repository(program: string, folder: string) {
   const exists = (...args: string[]) => run(args).then(() => true, () => false)
 
   const enter = async () => { root = path.resolve((await run(["rev-parse", "--show-toplevel"])).trim() || folder) }
-  const current = async () => await maybe("symbolic-ref", "--short", "-q", "HEAD") || undefined
+  // Full names everywhere: git's own short ones change when a tag is called like a branch.
+  const current = async () => (await maybe("symbolic-ref", "-q", "HEAD")).replace(/^refs\/heads\//, "") || undefined
   const clean = async () => { if (await maybe("status", "--porcelain")) throw new GitProblem("dirty") }
   /** A merge or a rebase somebody began: a commit now would take half of it in. */
   const settled = async () => {
     const files = lines(await run(["rev-parse", ...["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "BISECT_LOG"].flatMap(name => ["--git-path", name])]))
     for (const file of files) if (await stat(path.resolve(root, file)).then(() => true, () => false)) throw new GitProblem("unfinished")
+    if (await maybe("ls-files", "-u")) throw new GitProblem("unfinished") // a clash without a merge, for example from a stash; a commit would keep its markers
   }
   async function remoteOf(branch?: string) {
     const all = lines(await maybe("remote")), own = branch ? await maybe("config", `branch.${branch}.remote`) : ""
@@ -113,13 +115,13 @@ export function repository(program: string, folder: string) {
   /** The main branch: what the remote calls so, else a usual name, else the oldest one. */
   async function trunkOf(names: string[], remote?: string) {
     if (names.length < 2) return names[0]
-    const known = [remote ? (await maybe("symbolic-ref", "--short", "-q", `refs/remotes/${remote}/HEAD`)).slice(remote.length + 1) : "", "main", "master", await maybe("config", "init.defaultBranch"), "trunk", "develop"]
+    const known = [remote ? (await maybe("symbolic-ref", "-q", `refs/remotes/${remote}/HEAD`)).slice(`refs/remotes/${remote}/`.length) : "", "main", "master", await maybe("config", "init.defaultBranch"), "trunk", "develop"]
     const usual = known.find(name => name && names.includes(name))
     if (usual) return usual
     const ages = await Promise.all(names.slice(0, 50).map(async name => ({ name, at: await made(name) ?? Infinity })))
     return ages.sort((a, b) => a.at - b.at)[0]!.name
   }
-  const heads = async () => lines(await run(["for-each-ref", "refs/heads", "--sort=-committerdate", "--format=%(refname:short)%09%(objectname)%09%(upstream)%09%(upstream:track)"])).map(line => { const [name, tip, upstream, track] = line.split("\t"); return { name: name!, tip: tip!, upstream: !!upstream && !/gone/.test(track ?? "") } })
+  const heads = async () => lines(await run(["for-each-ref", "refs/heads", "--sort=-committerdate", "--format=%(refname:lstrip=2)%09%(objectname)%09%(upstream)%09%(upstream:track)"])).map(line => { const [name, tip, upstream, track] = line.split("\t"); return { name: name!, tip: tip!, upstream: !!upstream && !/gone/.test(track ?? "") } })
   /** No remote branch has it, so nobody else can have built on it. */
   const unsent = async (commit: string) => !!await maybe("rev-list", "-1", commit, "--not", "--remotes")
 
@@ -139,7 +141,7 @@ export function repository(program: string, folder: string) {
     const [first, own, other, waiting, counts] = await Promise.all([
       log(count + 1, base), head !== trunk ? log(count, "HEAD", "--not", base) : "", beside.length ? log(count, ...beside, "--not", ...main) : "",
       maybe("rev-list", "--max-count=2000", ...main, ...beside, "--not", "--remotes"),
-      here?.upstream ? maybe("rev-list", "--left-right", "--count", `HEAD...${head}@{upstream}`) : maybe("rev-list", "--count", "HEAD", "--not", "--remotes"),
+      here?.upstream ? maybe("rev-list", "--left-right", "--count", "HEAD...@{upstream}") : maybe("rev-list", "--count", "HEAD", "--not", "--remotes"),
     ])
     const fresh = new Set(waiting.split("\n")), read = (text: string) => text.split("\x01").slice(1).map((block): Commit => {
       const [title, ...numbers] = block.split("\n"), [hash, parents, when, ...subject] = title!.split("\t")
@@ -193,8 +195,9 @@ export function repository(program: string, folder: string) {
       const branch = await current(), remote = await remoteOf(branch)
       if (!branch) throw new GitProblem("detached")
       if (!remote) throw new GitProblem("noRemote")
-      const goal = await maybe("config", `branch.${branch}.merge`)
-      await write("push", "--no-force", "-u", remote, `refs/heads/${branch}:${goal.startsWith("refs/heads/") && await maybe("config", `branch.${branch}.remote`) === remote ? goal : `refs/heads/${branch}`}`)
+      // Always to the branch of the same name: one made from origin/main follows main, and must not end up in it. Who sends to a copy of their own has set that up.
+      const own = await maybe("config", `branch.${branch}.pushRemote`) || await maybe("config", "remote.pushDefault"), to = lines(await maybe("remote")).includes(own) ? own : remote
+      await write("push", "--no-force", ...(to === remote || !await exists("rev-parse", "-q", "--verify", "@{upstream}") ? ["-u"] : []), to, `refs/heads/${branch}:refs/heads/${branch}`)
     },
     async fetch() {
       const branch = await current(), remote = await remoteOf(branch)
@@ -212,11 +215,16 @@ export function repository(program: string, folder: string) {
       await write("switch", "--no-track", "-c", name)
       return name
     },
-    async switch(name) { await clean(); await write("switch", "--no-guess", name) },
+    async switch(name) {
+      await clean()
+      if (!await current() && await maybe("rev-list", "-1", "HEAD", "--not", "--branches", "--remotes", "--tags")) throw new GitProblem("loose") // nothing would lead back to it
+      await write("switch", "--no-guess", name)
+    },
     async undo() {
       const branch = await current()
       if (!branch) throw new GitProblem("detached")
       const [tip, ...parents] = (await run(["rev-list", "--parents", "-1", "HEAD"])).trim().split(" ")
+      if (!parents.length && await maybe("rev-parse", "--is-shallow-repository") === "true") throw new GitProblem("shallow") // only looks like the first one: its opposite would delete every file
       if (!await unsent("HEAD")) { // others may have it, so it stays and gets its opposite
         await clean()
         await keep("sent", branch, tip!)

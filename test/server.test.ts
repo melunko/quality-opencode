@@ -4,16 +4,17 @@ import plugin from "../src/index.ts"
 import { stepsTool } from "../src/prompts.ts"
 
 /** The parts of OpenCode the server half talks to. */
-async function start(saved: object = {}) {
+async function start(saved: object = {}, own?: object) {
   let stored: unknown = { ask: "off", ...saved }
   const hooks = new Map<string, (event: any) => unknown>(), tools = new Map<string, unknown>()
   const hook = (domain: string) => async (name: string, run: (event: any) => unknown) => { hooks.set(`${domain}.${name}`, run) }
   let rpc: any, reloads = 0
+  const ask = {}
   await plugin.setup({ location: { directory: process.cwd() },
     storage: { get: async () => stored, set: async (_key: string, value: unknown) => { stored = value } },
     session: { hook: hook("session"), context: async () => [{ id: "m1", type: "user" }, { id: "m2", type: "synthetic" }, { id: "m3", type: "user" }] }, permission: { hook: hook("permission") },
     tool: { hook: hook("tool"), transform: async (run: (editor: unknown) => void) => run({ get: (id: string) => tools.get(id), add: (tool: { name: string }) => tools.set(tool.name, tool) }) },
-    agent: { transform: async () => {}, reload: async () => { reloads++ }, get: async ({ agentID }: { agentID: string }) => ({ data: { mode: agentID === "helper" ? "subagent" : "primary" } }) },
+    agent: { transform: async (run: (editor: unknown) => void) => run({ update: (_id: string, change: (agent: object) => void) => change(ask) }), reload: async () => { reloads++ }, get: async ({ agentID }: { agentID: string }) => ({ data: { mode: agentID === "helper" ? "subagent" : "primary", ...(agentID === "ask" ? { ...ask, ...own } : {}) } }) },
     event: { subscribe: async function* () {} }, rpc: { register: async (_definition: unknown, methods: unknown) => { rpc = methods } },
   } as never)
   const fire = async <Event,>(name: string, event: Event) => { await hooks.get(name)!(event); return event }
@@ -79,4 +80,11 @@ test("DeepSeek gets a field for its notes where they can be read out, and no oth
   assert.equal(await request("deepseek-v5", 3), 2); assert.equal(await request("deepseek-v5", 3, "helper"), 1, "nobody watches a helper")
   assert.equal(await request("deepseek-b", 0), 2); await answer("deepseek-b", "https://x.y/v1/messages"); assert.equal(await request("deepseek-b", 1), 1, "a note could not be read out there")
   assert.equal(await request("other", 9), 1); assert.doesNotMatch(await answer("other"), /content/)
+})
+test("somebody's own agent called ask keeps its tools", async () => {
+  const context = () => ({ sessionID: "s1", agent: "ask", model: { id: "m", providerID: "p" }, tools: { read: {}, question: {} }, system: [], messages: [] })
+  const own = await start({ askMode: true }, { description: "Mine" }), ours = await start({ askMode: true })
+  for (const { fire } of [own, ours]) await fire("session.prompt", {})
+  assert.deepEqual([own.reloads(), ours.reloads()], [1, 0]); await own.fire("session.prompt", {}); assert.equal(own.reloads(), 1)
+  assert.ok("read" in (await own.fire("session.context", context())).tools); assert.ok(!("read" in (await ours.fire("session.context", context())).tools))
 })

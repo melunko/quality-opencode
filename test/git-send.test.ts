@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 import { repository } from "../src/git.ts"
 import { elsewhere, place, problem, program, project } from "./repo.ts"
 
@@ -47,4 +48,33 @@ test("switching stops before changes that are not committed", async () => {
   await act("create", "side"); await assert.rejects(act("create", "side"), problem("exists")); await assert.rejects(act("create", " .. "), problem("badName"))
   write("one.txt", "changed"); await assert.rejects(act("switch", "main"), problem("dirty")); assert.equal(text("one.txt"), "changed"); assert.equal((await state()).branch, "side")
   await assert.rejects(act("switch", "--detach"), problem("badName"))
+})
+test("a branch that follows main is sent under its own name", async () => {
+  const { git, commit, act } = project({ remote: true }), main = git("rev-parse", "HEAD")
+  git("switch", "-qc", "feature", "--track", "origin/main"); const mine = commit("mine"); await act("send")
+  assert.match(git("ls-remote", "origin", "refs/heads/main"), new RegExp(main)); assert.match(git("ls-remote", "origin", "refs/heads/feature"), new RegExp(mine))
+  const { git: other, commit: more, act: fork, folder } = project({ remote: true }), before = other("rev-parse", "HEAD")
+  other("init", "-q", "--bare", `${folder}-fork.git`); other("remote", "add", "fork", `${folder}-fork.git`); other("config", "remote.pushDefault", "fork"); const sent = more("ours"); await fork("send")
+  assert.match(other("ls-remote", "origin", "main"), new RegExp(before)); assert.match(other("ls-remote", "fork", "main"), new RegExp(sent)); assert.equal(other("config", "branch.main.remote"), "origin")
+})
+test("a clash from a stash is never committed with its markers", async () => {
+  const { git, commit, act, write } = project()
+  write("one.txt", "mine"); git("stash", "-q"); commit("theirs", "one.txt", "theirs"); assert.throws(() => git("stash", "pop")); const head = git("rev-parse", "HEAD")
+  await assert.rejects(act("commit", "all"), problem("unfinished")); assert.equal(git("rev-parse", "HEAD"), head)
+})
+test("commits that belong to no branch are not left behind", async () => {
+  const { git, commit, act, state } = project()
+  git("switch", "-q", "--detach"); await act("switch", "main"); git("switch", "-q", "--detach"); const loose = commit("loose")
+  await assert.rejects(act("switch", "main"), problem("loose")); await act("create", "saved"); await act("switch", "main"); assert.equal(git("rev-parse", "saved"), loose); assert.equal((await state()).branch, "main")
+})
+test("a copy with half a history does not undo its oldest commit", async () => {
+  const { folder } = project({ remote: true }), copy = path.join(place, "shallow")
+  execFileSync(program, ["clone", "-q", "--depth", "1", pathToFileURL(`${folder}.git`).href, copy], { stdio: "ignore" })
+  await assert.rejects(repository(program, copy).act("undo"), problem("shallow"))
+})
+test("a tag called like a branch confuses nobody", async () => {
+  const { git, commit, act, state } = project({ remote: true })
+  git("branch", "v1"); git("tag", "v1"); git("tag", "main"); await act("switch", "v1"); const mine = commit("mine"); let now = await state()
+  assert.deepEqual([now.branch, now.trunk, now.branches.map(item => item.name).sort()], ["v1", "main", ["main", "v1"]])
+  await act("send"); now = await state(); assert.deepEqual([now.ahead, now.tracked], [0, true]); assert.match(git("ls-remote", "origin", "refs/heads/v1"), new RegExp(mine))
 })
