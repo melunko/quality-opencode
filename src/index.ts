@@ -9,6 +9,7 @@ import { improvePrompt, nextPrompt, parseNext, recapPrompt, stepsTool, talkInstr
 import { QualityRPC } from "./rpc.ts"
 import { normalize, type Settings } from "./settings.ts"
 import { parseSteps, stepsReply } from "./steps.ts"
+import { detailOf, workOf, type Message } from "./work.ts"
 
 type Model = { providerID: string; id: string; variant?: string }
 export default Plugin.define({
@@ -96,6 +97,16 @@ export default Plugin.define({
       build: async (value, request) => {
         const t = translator(settings.language)
         try { const sessionID = await build(ctx.session, value as { sessionID: string; messageID: string; fresh: boolean }, { here: t("buildText"), fresh: t("buildFreshText") }); return sessionID ? { sessionID } : {} }
+        catch (error) { return request.error("operation_failed", (error as Error)?.message || "Failed", {}) }
+      },
+      work: async (value, request) => {
+        const { sessionID, turns } = value as { sessionID: string; turns: number }
+        try { const [info, messages] = await Promise.all([ctx.session.get({ sessionID } as never), ctx.session.context({ sessionID } as never)]); return { ...workOf(messages as unknown as Message[], info.location.directory, turns) } as never }
+        catch (error) { return request.error("operation_failed", (error as Error)?.message || "Failed", {}) }
+      },
+      detail: async (value, request) => {
+        const { sessionID, message, id } = value as { sessionID: string; message: string; id: string }
+        try { const [info, messages] = await Promise.all([ctx.session.get({ sessionID } as never), ctx.session.context({ sessionID } as never)]); return { ...detailOf(messages as unknown as Message[], info.location.directory, message, id) } }
         catch (error) { return request.error("operation_failed", (error as Error)?.message || "Failed", {}) }
       },
       improve: (value, request) => { const { text, model } = value as { text: string; model?: Model }; return answer(request, () => ctx.experimental.generate.text({ prompt: improvePrompt(text), model }, { signal: request.signal })) },

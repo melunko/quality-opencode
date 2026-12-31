@@ -11,6 +11,8 @@ export const QualityRPC = Rpc.define({
     recap: { input: { type: "object", properties: { sessionID: { type: "string", maxLength: 200 } }, required: ["sessionID"], additionalProperties: false }, output: text, errors },
     offer: { input: { type: "object", properties: { sessionID: { type: "string", maxLength: 200 }, failed: { type: "boolean" } }, required: ["sessionID"], additionalProperties: false }, output: { type: "object", properties: { offer: { type: "object" } }, additionalProperties: false }, errors },
     build: { input: { type: "object", properties: { sessionID: { type: "string", maxLength: 200 }, messageID: { type: "string", maxLength: 200 }, fresh: { type: "boolean" } }, required: ["sessionID", "messageID", "fresh"], additionalProperties: false }, output: { type: "object", properties: { sessionID: { type: "string" } }, additionalProperties: false }, errors },
+    work: { input: { type: "object", properties: { sessionID: { type: "string", maxLength: 200 }, turns: { type: "integer", minimum: 1, maximum: 1000 } }, required: ["sessionID", "turns"], additionalProperties: false }, output: { type: "object", properties: { parts: { type: "array", items: { type: "object" } }, more: { type: "boolean" } }, required: ["parts", "more"], additionalProperties: false }, errors },
+    detail: { input: { type: "object", properties: { sessionID: { type: "string", maxLength: 200 }, message: { type: "string", maxLength: 200 }, id: { type: "string", maxLength: 200 } }, required: ["sessionID", "message", "id"], additionalProperties: false }, output: { type: "object", properties: { text: { type: "string" }, picture: { type: "string" } }, additionalProperties: false }, errors },
   },
   events: {},
 })

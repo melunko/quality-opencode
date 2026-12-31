@@ -31,6 +31,7 @@ every start and once a day. To uninstall, remove the line. All three mods at onc
 | **Improve my message** | The wand in the message field or `Alt+R` rewrites your message clearly. Press it again to get the original back. |
 | **Safety net** | Asks before commands that delete folders or force a deletion, rewrite history, throw away uncommitted work, drop data or publish, and says why. |
 | **Where were we?** | `/recap` sums up a conversation you come back to. |
+| **Work** | The button to the right of the model opens everything behind the agent’s words beside the conversation: pictures, changes, commands with their results and the files it read, live. A second press goes back to the usual view. The settings decide what it shows and how wide it is, or switch it off altogether. |
 | **Settings button** | A gear among the icons at the left of the title bar opens and closes the settings of the app. On Windows it takes the place of Automations, which the command palette still opens; elsewhere and in a narrow window it is at the end of the bar. |
 
 ![A finished plan waits for your yes](docs/plan.png)
@@ -48,6 +49,7 @@ them. In Polish when the app is, otherwise in English.
 - **DeepSeek works in silence.** What it writes beside a tool call often gets lost on the way, or the call itself breaks. So it gets an `a_note` field in the tools, about 500 more tokens per request, and the mod shows you such a note every few steps. Other silent models are only reminded, and Nemotron 3 Ultra often ignores that.
 - How well a model asks depends on the model. We gave four models (DeepSeek V4.1 Flash, Nemotron 3 Ultra, Particle 1, Claude Haiku 5.5) three small tasks that leave a choice open. With the mod they asked in 44 of 47 runs, without it in 2 of 18. Tasks that left nothing open brought no question.
 - The words about notes are the ones DeepSeek gives [its own agent](https://github.com/deepseek-ai/deepseek-harness); OpenCode itself tells DeepSeek nothing about them.
+- To keep only the agent’s words in the conversation, choose once Settings › Preferences › Timeline › Text only; a mod cannot change that. Work reads the conversation on your computer and sends nothing. Steps from before a conversation was compacted no longer show in it.
 - A message that mentions files with `@` is not rewritten, because the mentions would turn into plain words.
 - Tested on Windows 11 with OpenCode 2.7.0. Linux and macOS have not been tested yet.
 - OpenCode's plugin API for the desktop app is still experimental, so a future release can break something.

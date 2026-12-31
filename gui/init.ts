@@ -1,8 +1,9 @@
 import plugin from "@opencode/plugin"
 import ui from "@opencode/ui"
 import { together } from "./together"
+import { work, type WorkSettings } from "./work"
 
-interface Settings { ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; notes: boolean; live: boolean; next: "off" | "simple" | "ai"; gear: boolean; language: "en" | "pl" }
+interface Settings extends WorkSettings { ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; notes: boolean; live: boolean; next: "off" | "simple" | "ai"; gear: boolean; language: "en" | "pl" }
 interface Offer { messageID: string; plan: boolean; steps: string[]; asked: string; answered: string; model?: { providerID: string; id: string } }
 interface Shown { sessionId: string; offer: Offer; /** Written by the model instead of the built-in ones. */ ideas?: string[] }
 
@@ -29,7 +30,15 @@ export default plugin.defineWindow((ctx) => {
   const sync = async (change?: Partial<Settings>) => {
     settings = (await ask<{ settings: Settings }>("settings", change ? { change } : {})).settings
     if (settings.language !== language()) settings = (await ask<{ settings: Settings }>("settings", { change: { language: language() } })).settings // for the texts the server writes
+    settleWork()
     changed.Fire()
+  }
+  let trying = false
+  /** The server half starts with its folder, often later than the window: asked too early, it is asked again. An older server keeps the defaults; the settings page reports the problem. */
+  const reach = () => {
+    if (trying) return
+    trying = true
+    task.spawn(async () => { try { for (const pause of [.5, 1, 2, 4, 8, 15, 0]) { try { await sync(); return } catch { await task.wait(pause) } } } finally { trying = false } })
   }
   const forget = (sessionId: string) => { if (shown?.sessionId === sessionId) { shown = undefined; changed.Fire() } }
 
@@ -91,6 +100,7 @@ export default plugin.defineWindow((ctx) => {
   }
 
   const version = () => `${changed.Version()}:${I18n.Locale().id}:${Theme.Current().id}`
+  const settleWork = work(ctx, { settings: () => settings, ask, guard, t, version })
   ctx.AddCommand({ id: "improve", title: t("improve"), section: "prompt", bind: "alt+r", editable: true, run: guard(improve) })
   ctx.AddCommand({ id: "recap", title: t("recap"), section: "session", slash: { name: "recap" }, requiresSession: true, run: guard(recap) })
   ctx.AddCommand({ id: "settings", title: t("settings"), slash: { name: "quality" }, run: () => { opened = false; settingsPage() } })
@@ -130,16 +140,17 @@ export default plugin.defineWindow((ctx) => {
   ctx.AddSlot({ id: "gear", at: "titlebar.end", order: 10, render: view => view.Memo("gear", place(), () => settings?.gear && !left() ? gear(view) : null) })
   ctx.AddSlot({ id: "gear-left", at: "window.overlay", render: view => view.Memo("gear-left", place(), () => settings?.gear && left() ? ui.row({ pin: { left: 132, top: 8 }, fill: "bg-weak" }, [gear(view)]) : null) })
 
-  const settingsPage = together(ctx, { id: "quality", name: () => t("title"), hint: () => t("pageHint"), icon: "checklist", order: 1, entries: () => ["ask", "notes", "live", "plan", "next", "guard", "gear"].map(id => ({ id, title: t(id) })), render: view => {
+  const settingsPage = together(ctx, { id: "quality", name: () => t("title"), hint: () => t("pageHint"), icon: "checklist", order: 1, entries: () => ["ask", "notes", "live", "plan", "next", "guard", "work", "chatPictures", "gear"].map(id => ({ id, title: t(id) })), render: view => {
     if (!opened) { opened = true; guard(sync)() }
     return view.Memo("page", version(), () => {
       if (!settings) return ui.row({ w: "full", pad: 24, center: true }, [ui.loader({ size: 16 })])
       const current = settings
-      const flip = (id: "notes" | "live" | "plan" | "guard" | "gear") => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.switch({ key: `quality-set-${id}`, label: t(id), checked: current[id], onChange: view.Handler(event => guard(() => sync({ [id]: event.checked === true }))()) }))
-      const pick = <K extends "ask" | "next">(id: K, values: Settings[K][]) => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.select({ key: `quality-set-${id}`, value: current[id], options: values.map(value => ({ value, label: t(`${id}.${value}`) })), onChange: view.Handler(event => guard(() => sync({ [id]: event.value }))()) }))
+      const flip = (id: "notes" | "live" | "plan" | "guard" | "gear" | "work" | "workPictures" | "workEdits" | "workCommands" | "workReads" | "workOpen" | "chatPictures") => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.switch({ key: `quality-set-${id}`, label: t(id), checked: current[id], onChange: view.Handler(event => guard(() => sync({ [id]: event.checked === true }))()) }))
+      const pick = <K extends "ask" | "next" | "workSize">(id: K, values: Settings[K][]) => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.select({ key: `quality-set-${id}`, value: current[id], options: values.map(value => ({ value, label: t(`${id}.${value}`) })), onChange: view.Handler(event => guard(() => sync({ [id]: event.value }))()) }))
       return ui.col({ w: "full", gap: 24 }, [
         ui.settingsList({ title: t("groupWork") }, [pick("ask", ["off", "balanced", "always"]), flip("notes"), flip("live"), flip("plan"), flip("guard")]),
         ui.settingsList({ title: t("groupAfter") }, [pick("next", ["off", "simple", "ai"])]),
+        ui.settingsList({ title: t("workTitle") }, [flip("work"), ...(current.work ? [flip("workPictures"), flip("workEdits"), flip("workCommands"), flip("workReads"), flip("workOpen"), pick("workSize", ["third", "half", "most"]), ui.settingsRow({ id: "textOnly", title: t("textOnly"), description: t("textOnlyHint") }, ui.button({ key: "quality-text-only", text: t("textOnlyOpen"), size: "normal", variant: "outline", onPress: view.Handler(() => Layout.OpenSettings()) })), flip("chatPictures")] : [])]),
         ui.settingsList({ title: t("groupWindow") }, [flip("gear")]),
         ui.text(t("costs"), { size: 12, lineHeight: 18, color: "text-weaker", wrap: true }),
       ])
@@ -152,7 +163,8 @@ export default plugin.defineWindow((ctx) => {
     if (event.type === "session.execution.started" || event.type === "session.inbox.enqueued") { if (Sessions.Routed()?.id === sessionId) revision++; forget(sessionId) }
     if ((event.type === "session.execution.succeeded" || event.type === "session.execution.failed") && Sessions.Routed()?.id === sessionId) task.spawn(async () => { try { await review(sessionId, event.type.endsWith("failed")) } catch { /* suggestions are optional */ } })
   })
-  I18n.Changed.Connect(() => { changed.Fire(); void sync().catch(() => {}) })
-  Server.Connected.Connect(up => { if (up) void sync().catch(() => {}) })
-  void sync().catch(() => {}) // an older server keeps the defaults; the settings page reports the problem
+  I18n.Changed.Connect(() => { changed.Fire(); reach() })
+  Server.Connected.Connect(up => { if (up) reach() })
+  Sessions.RoutedChanged.Connect(() => { if (!settings) reach() })
+  reach()
 })

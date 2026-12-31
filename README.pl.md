@@ -31,6 +31,7 @@ każdym starcie i raz dziennie. Żeby odinstalować, usuń ten wpis. Wszystkie t
 | **Popraw moją wiadomość** | Różdżka w polu wiadomości albo `Alt+R` przepisuje wiadomość jaśniej. Drugie naciśnięcie przywraca oryginał. |
 | **Ochrona** | Pyta przed komendami, które usuwają foldery lub wymuszają usunięcie, przepisują historię, wyrzucają zmiany bez commita, kasują dane lub coś publikują, i mówi dlaczego. |
 | **Na czym skończyliśmy?** | `/recap` streszcza rozmowę, do której wracasz. |
+| **Praca** | Guzik na prawo od nazwy modelu otwiera obok rozmowy wszystko, co stoi za słowami agenta: zdjęcia, zmiany, polecenia z wynikami i przeczytane pliki, na żywo. Drugie naciśnięcie wraca do zwykłego widoku. W ustawieniach wybierzesz, co ma tam być i jak szeroko, albo wyłączysz całość. |
 | **Przycisk ustawień** | Ikona wśród ikon po lewej stronie górnego paska otwiera i zamyka ustawienia aplikacji. W Windowsie zajmuje miejsce Automatyzacji, które nadal otworzysz z palety poleceń; w innych systemach i w wąskim oknie stoi na końcu paska. |
 
 ![Gotowy plan czeka na Twoje „tak”](docs/plan.png)
@@ -48,6 +49,7 @@ polsku, gdy aplikacja jest po polsku, a w innych przypadkach po angielsku.
 - **DeepSeek pracuje w ciszy.** To, co pisze obok użycia narzędzia, często ginie po drodze albo psuje się samo użycie. Dostaje więc w narzędziach pole `a_note`, około 500 tokenów więcej na zapytanie, a mod co kilka kroków pokazuje Ci taką notatkę. Inne ciche modele dostają tylko przypomnienie, a Nemotron 3 Ultra często je pomija.
 - To, jak dobrze model pyta, zależy od modelu. Daliśmy czterem modelom (DeepSeek V4.1 Flash, Nemotron 3 Ultra, Particle 1, Claude Haiku 5.5) trzy małe zadania z otwartym wyborem. Z modem zapytały w 44 z 47 prób, bez niego w 2 z 18. Zadania, w których wszystko było jasne, nie wywołały żadnego pytania.
 - Zdanie o notatkach pochodzi z [własnego agenta DeepSeeka](https://github.com/deepseek-ai/deepseek-harness); sam OpenCode nic o nich temu modelowi nie mówi.
+- Żeby w rozmowie został sam tekst agenta, wybierz raz Ustawienia › Preferencje › Oś czasu › Tylko tekst; mod nie może tego zmienić. „Praca” czyta rozmowę na Twoim komputerze i niczego nie wysyła. Kroki sprzed streszczenia rozmowy już się w niej nie pokażą.
 - Wiadomość, która wskazuje pliki przez `@`, nie jest przepisywana, bo wskazania zmieniłyby się w zwykłe słowa.
 - Przetestowane na Windows 11 z OpenCode 2.7.0. Linux i macOS nie były jeszcze testowane.
 - API wtyczek aplikacji desktopowej jest jeszcze eksperymentalne, więc przyszłe wydanie może coś zepsuć.
