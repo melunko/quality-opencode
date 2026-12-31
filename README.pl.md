@@ -57,6 +57,7 @@ polsku, gdy aplikacja jest po polsku, a w innych przypadkach po angielsku.
 - To, jak dobrze model pyta, zależy od modelu. Daliśmy czterem modelom (DeepSeek V4.1 Flash, Nemotron 3 Ultra, Particle 1, Claude Haiku 5.5) trzy małe zadania z otwartym wyborem. Z modem zapytały w 44 z 47 prób, bez niego w 2 z 18. Zadania, w których wszystko było jasne, nie wywołały żadnego pytania.
 - Zdanie o notatkach pochodzi z [własnego agenta DeepSeeka](https://github.com/deepseek-ai/deepseek-harness); sam OpenCode nic o nich temu modelowi nie mówi.
 - Żeby w rozmowie został sam tekst agenta, wybierz raz Ustawienia › Preferencje › Oś czasu › Tylko tekst; mod nie może tego zmienić. „Praca” czyta rozmowę na Twoim komputerze i niczego nie wysyła. Kroki sprzed streszczenia rozmowy już się w niej nie pokażą.
+- **Prompt do skopiowania zostaje w jednej ramce**, także z logiem lub komendą w środku. Agent wie, jak taki blok oznaczyć. Przy modelach, które odpowiadają w formacie chat completions, na przykład DeepSeeku, mod w trakcie pisania poprawia też odwrócone apostrofy wokół bloku i nic więcej w odpowiedzi nie zmienia.
 - Wiadomość, która wskazuje pliki przez `@`, nie jest przepisywana, bo wskazania zmieniłyby się w zwykłe słowa.
 - Przetestowane na Windows 11 z OpenCode 2.7.0. Linux i macOS nie były jeszcze testowane.
 - API wtyczek aplikacji desktopowej jest jeszcze eksperymentalne, więc przyszłe wydanie może coś zepsuć.

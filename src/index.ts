@@ -11,6 +11,7 @@ import { improvePrompt, nextPrompt, parseNext, recapPrompt, stepsTool, talkInstr
 import { QualityRPC } from "./rpc.ts"
 import { normalize, type Settings } from "./settings.ts"
 import { parseSteps, stepsReply } from "./steps.ts"
+import { whole } from "./whole.ts"
 import { detailOf, workOf, type Message } from "./work.ts"
 
 type Model = { providerID: string; id: string; variant?: string }
@@ -70,7 +71,10 @@ export default Plugin.define({
       if (event.kind !== "primary" || !response.ok || !response.body) return
       const chat = /\/chat\/completions\b/.test(event.request.url) && /event-stream/.test(response.headers.get("content-type") ?? "")
       if (!chat) unreadable.add(full(event.model))
-      if (due.delete(event.sessionID) && chat) event.response = new Response(aloud(response.body as never) as never, response)
+      const asked = due.delete(event.sessionID)
+      if (!chat) return
+      const body = whole(response.body as never)
+      event.response = new Response((asked ? aloud(body) : body) as never, response)
     })
     let ours = false
     // The list lives in the conversation itself: OpenCode draws it from the call, so there is nothing to store.

@@ -1,5 +1,8 @@
 import type { Settings } from "./settings.ts"
 
+/** A block inside a block of the same three backticks ends the outer one: a prompt to copy falls into pieces.
+ * Always four: a model opens the block before it knows what will be inside. */
+export const fenceRule = "Text to copy, such as a prompt, goes whole into one block fenced with ````, so that ``` inside does not end it."
 const clip = (text: string, length: number) => text.length > length ? `…${text.slice(-length)}` : text
 /**
  * How the agent deals with the person it works for: one short section with what is switched on. Every further sentence
@@ -12,7 +15,7 @@ export function talkInstruction({ ask, notes, live }: Pick<Settings, "ask" | "no
     ask !== "off" && tools.question && "Choices only they can make are theirs: ask before you build, with the question tool. Up to three short questions together, each with two to four options, your recommendation first. What the project or an obvious default answers is no question.",
     live && tools.steps && "When a change has three or more separate parts, keep the todowrite list current while you make it.",
   ].filter(line => typeof line === "string")
-  return lines.length ? `# Working with the user\n${lines.map(line => `- ${line}`).join("\n")}\n- Write to them in plain words, in the language of their last message.` : undefined
+  return lines.length ? `# Working with the user\n${lines.map(line => `- ${line}`).join("\n")}\n- Write to them in plain words, in the language of their last message.\n- ${fenceRule}` : undefined
 }
 /**
  * Until the first change of a turn, because a question asked later saves nothing: in a long conversation the section above

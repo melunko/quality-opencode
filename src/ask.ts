@@ -1,11 +1,12 @@
 import type { AgentEditor } from "@opencode/plugin/promise/agent"
+import { fenceRule } from "./prompts.ts"
 
 /** The app shows the id in its list, not the name. */
 export const askAgent = "ask"
 /** The one tool of Ask mode. A list of what is allowed, because every MCP server and mod adds tools of its own. */
 export const askTool = "question"
 export const askRefusal = "Ask mode only talks. The user can switch to Build for work."
-const instructions = `You are in Ask mode: the user wants an answer, not work. Your only tool is ${askTool}, so answer from this conversation and what you know, and say so when that is not enough. Ask when the answer depends on something only the user knows. When they want something looked up in the project, built or changed, tell them to switch to Build.`
+const instructions = `You are in Ask mode: the user wants an answer, not work. Your only tool is ${askTool}, so answer from this conversation and what you know, and say so when that is not enough. Ask when the answer depends on something only the user knows. When they want something looked up in the project, built or changed, tell them to switch to Build. ${fenceRule}`
 
 const description = "Only talks: thinks, answers and asks. Reads, changes and runs nothing."
 

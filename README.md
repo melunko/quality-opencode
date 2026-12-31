@@ -57,6 +57,7 @@ them. In Polish when the app is, otherwise in English.
 - How well a model asks depends on the model. We gave four models (DeepSeek V4.1 Flash, Nemotron 3 Ultra, Particle 1, Claude Haiku 5.5) three small tasks that leave a choice open. With the mod they asked in 44 of 47 runs, without it in 2 of 18. Tasks that left nothing open brought no question.
 - The words about notes are the ones DeepSeek gives [its own agent](https://github.com/deepseek-ai/deepseek-harness); OpenCode itself tells DeepSeek nothing about them.
 - To keep only the agent’s words in the conversation, choose once Settings › Preferences › Timeline › Text only; a mod cannot change that. Work reads the conversation on your computer and sends nothing. Steps from before a conversation was compacted no longer show in it.
+- **A prompt to copy stays in one block**, also with a log or a command inside. The agent is told how to mark such a block. With models that answer in the format of chat completions, such as DeepSeek, the mod also corrects the backticks around it as the answer comes in, and changes nothing else in it.
 - A message that mentions files with `@` is not rewritten, because the mentions would turn into plain words.
 - Tested on Windows 11 with OpenCode 2.7.0. Linux and macOS have not been tested yet.
 - OpenCode's plugin API for the desktop app is still experimental, so a future release can break something.
