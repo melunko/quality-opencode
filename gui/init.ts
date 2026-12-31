@@ -122,13 +122,13 @@ export default plugin.defineWindow((ctx) => {
     })
   } })
 
-  // The app's own settings: its command opens them and closes them again
-  ctx.AddSlot({ id: "gear", at: "titlebar.end", order: 10, render: view => {
-    const inside = App.Route().kind === "settings"
-    return view.Memo("gear", `${version()}:${inside}`, () => settings?.gear
-      ? ui.iconButton({ key: "quality-gear", icon: "settings-gear", size: "normal", variant: "ghost-muted", label: t("openSettings"), help: t("openSettings"), keybind: "settings", pressed: inside, onPress: view.Handler(() => { Commands.Run("settings") }) })
-      : null)
-  } })
+  // The app's own settings: its command opens them and closes them again. The group of icons at the title bar's left takes no others, so there
+  // the button lies over Automations, which the palette still opens. Where that group is elsewhere, the button stands at the bar's end.
+  const gear = (view: View) => ui.iconButton({ key: "quality-gear", icon: "settings-gear", size: "normal", variant: "ghost-muted", w: 36, label: t("openSettings"), help: t("openSettings"), keybind: "settings", pressed: App.Route().kind === "settings", onPress: view.Handler(() => { Commands.Run("settings") }) })
+  const left = () => App.Platform === "windows" && !Layout.Narrow() && I18n.Locale().direction === "ltr"
+  const place = () => `${version()}:${App.Route().kind === "settings"}:${left()}`
+  ctx.AddSlot({ id: "gear", at: "titlebar.end", order: 10, render: view => view.Memo("gear", place(), () => settings?.gear && !left() ? gear(view) : null) })
+  ctx.AddSlot({ id: "gear-left", at: "window.overlay", render: view => view.Memo("gear-left", place(), () => settings?.gear && left() ? ui.row({ pin: { left: 132, top: 8 }, fill: "bg-weak" }, [gear(view)]) : null) })
 
   const settingsPage = together(ctx, { id: "quality", name: () => t("title"), hint: () => t("pageHint"), icon: "checklist", order: 1, entries: () => ["ask", "notes", "live", "plan", "next", "guard", "gear"].map(id => ({ id, title: t(id) })), render: view => {
     if (!opened) { opened = true; guard(sync)() }

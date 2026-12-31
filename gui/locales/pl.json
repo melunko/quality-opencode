@@ -50,6 +50,6 @@
   "costs": "Kroki pisane przez model AI, „Popraw moją wiadomość” i przypomnienie rozmowy wysyłają po jednym dodatkowym zapytaniu do Twojego modelu. Przypomnienie czyta całą rozmowę. Reszta jest darmowa, choć pytania, notatki i lista kroków dopisują krótką instrukcję do każdego zapytania.",
   "noServer": "Serwerowa część moda nie działa. Uruchom OpenCode ponownie.",
   "gear": "Przycisk ustawień na górnym pasku",
-  "gearHint": "Otwiera i zamyka ustawienia aplikacji.",
+  "gearHint": "Otwiera i zamyka ustawienia aplikacji. Zajmuje miejsce Automatyzacji, które nadal otworzysz z palety poleceń.",
   "openSettings": "Ustawienia"
 }

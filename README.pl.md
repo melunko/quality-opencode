@@ -31,7 +31,7 @@ każdym starcie i raz dziennie. Żeby odinstalować, usuń ten wpis. Wszystkie t
 | **Popraw moją wiadomość** | Różdżka w polu wiadomości albo `Alt+R` przepisuje wiadomość jaśniej. Drugie naciśnięcie przywraca oryginał. |
 | **Ochrona** | Pyta przed komendami, które usuwają foldery lub wymuszają usunięcie, przepisują historię, wyrzucają zmiany bez commita, kasują dane lub coś publikują, i mówi dlaczego. |
 | **Na czym skończyliśmy?** | `/recap` streszcza rozmowę, do której wracasz. |
-| **Przycisk ustawień** | Ikona na końcu górnego paska otwiera i zamyka ustawienia aplikacji. |
+| **Przycisk ustawień** | Ikona wśród ikon po lewej stronie górnego paska otwiera i zamyka ustawienia aplikacji. W Windowsie zajmuje miejsce Automatyzacji, które nadal otworzysz z palety poleceń; w innych systemach i w wąskim oknie stoi na końcu paska. |
 
 ![Gotowy plan czeka na Twoje „tak”](docs/plan.png)
 
