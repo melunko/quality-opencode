@@ -24,7 +24,7 @@ każdym starcie i raz dziennie. Żeby odinstalować, usuń ten wpis. Wszystkie m
 | | |
 | --- | --- |
 | **Pyta, zamiast zgadywać** | Gdy wynik zależy od decyzji, którą możesz podjąć tylko Ty, agent najpierw zadaje do trzech krótkich pytań z gotowymi odpowiedziami. |
-| **Notatki podczas pracy** | Agent mówi, co zamierza zrobić, a potem co znalazł, co mu nie pasuje i co robi dalej. Po pięciu krokach w ciszy mod prosi go o notatkę. |
+| **Notatki podczas pracy** | Agent mówi, co zamierza zrobić, a potem co znalazł, co mu nie pasuje i co robi dalej. Po pięciu krokach w ciszy mod prosi go o notatkę. Przypomina mu też, żeby zajrzał do załączonych plików. |
 | **Tryb Ask** | Ask obok Build i Plan: model tylko myśli, odpowiada i pyta. Nie ma narzędzi, więc niczego nie czyta z projektu, nie zmienia i nie uruchamia. |
 | **Kroki** | W pracy z trzech lub więcej części agent pisze listę i ją odhacza. |
 | **Zatwierdzanie planu** | Gotowy plan dostaje przyciski: buduj, buduj w nowej rozmowie albo planuj dalej. |

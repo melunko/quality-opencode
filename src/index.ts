@@ -60,7 +60,7 @@ export default Plugin.define({
       if (instruction) event.system.push({ type: "text", text: instruction })
       if (settings.notes && mute) addField(event.tools as never)
       const people = (await ctx.session.context({ sessionID: event.sessionID }).catch(() => [])).filter(({ type }) => type === "user").map(({ id }) => id as string)
-      if (addNotes(event.messages as unknown as Sent[], settings, { people: new Set(people), question: "question" in event.tools, mute, working })) due.add(event.sessionID)
+      if (addNotes(event.messages as unknown as Sent[], settings, { people: new Set(people), question: "question" in event.tools, steps: stepsTool.name in event.tools, mute, working })) due.add(event.sessionID)
     }
     /** Conversations whose next answer carries a note for the user. */
     const due = new Set<string>()

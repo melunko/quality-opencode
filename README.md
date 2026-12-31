@@ -24,7 +24,7 @@ every start and once a day. To uninstall, remove the line. All my mods with one 
 | | |
 | --- | --- |
 | **It asks instead of guessing** | When a choice only you can make would change the result, the agent first asks up to three short questions with ready answers. |
-| **Notes while it works** | The agent says what it is about to do, and then what it found, what looks wrong and what comes next. After five steps in silence the mod asks it for a note. |
+| **Notes while it works** | The agent says what it is about to do, and then what it found, what looks wrong and what comes next. After five steps in silence the mod asks it for a note. It is also reminded to look at the files you attach. |
 | **Ask mode** | Ask beside Build and Plan: the model only thinks, answers and asks. It has no tools, so it reads nothing in the project, changes nothing and runs nothing. |
 | **Steps** | In work with three or more parts the agent writes a checklist and ticks it off. |
 | **Plan approval** | A finished plan gets buttons: build it, build it in a new conversation, or keep planning. |

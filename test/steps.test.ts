@@ -30,7 +30,7 @@ const sent = (...turns: string[]): Sent[] => turns.flatMap((turn): Sent[] => tur
 const times = (count: number, turn = "read") => Array<string>(count).fill(turn)
 /** The notes in a conversation: which step each stands before, and its words. */
 function notes(turns: string[], settings: Partial<typeof defaults> = {}, now: Partial<Now> = {}) {
-  const messages = sent(...turns), show = addNotes(messages, { ...defaults, ask: "off", ...settings }, { people: new Set(["u"]), question: true, mute: false, working: true, ...now })
+  const messages = sent(...turns), show = addNotes(messages, { ...defaults, ask: "off", ...settings }, { people: new Set(["u"]), question: true, steps: false, mute: false, working: true, ...now })
   const found = messages.filter(({ role }) => role !== "assistant").flatMap((message, step) => { const text = /<system-update>[^]*<\/system-update>/.exec(JSON.stringify(message))?.[0]; return text ? [{ step, text }] : [] })
   return { messages, show, steps: found.map(({ step }) => step), last: found.find(({ step }) => step === turns.length - 1)?.text ?? "" }
 }
@@ -50,10 +50,17 @@ test("the question belongs before the first change, and only after a message of 
   for (const turn of [["u", "say edit"], ["u", "say read", "question"], ["u", ...times(6, "say read")], ["p"], ["u", "say read", "p"]]) assert.ok(!asks(...turn), turn.join())
   assert.equal(notes(["u"], { ask: "off", notes: false }).last, ""); assert.doesNotMatch(notes(["u"], { ask: "balanced" }, { question: false }).last, /question/); assert.notEqual(notes(["u"], { ask: "always" }).last, notes(["u"], { ask: "balanced" }).last)
 })
+test("at the start the agent hears about the list and about attached files, and only then", () => {
+  assert.match(notes(["u"], {}, { steps: true }).last, /todowrite as soon as/); assert.doesNotMatch(notes(["u", "say read"], {}, { steps: true }).last, /todowrite/)
+  for (const last of [notes(["u"], { live: false }, { steps: true }).last, notes(["u"]).last, notes(["p"], {}, { steps: true }).last]) assert.doesNotMatch(last, /todowrite/)
+  const says = (text: string) => { const messages: Sent[] = [{ id: "u", role: "user", content: [{ type: "text", text }] }]; addNotes(messages, defaults, { people: new Set(["u"]), question: true, steps: true, mute: true, working: true }); return messages[0]!.content.at(-1)!.text! }
+  assert.match(says("It crashes\nAttached file: `C:\\my logs\\a (1).txt`\nAttached file: `b.txt`"), /attached `C:\\my logs\\a \(1\)\.txt`, `b\.txt`\. Look/)
+  assert.doesNotMatch(says("What does Attached file: `x` mean?"), /user attached/)
+})
 test("every request starts with exactly the words of the one before, so nothing is paid for twice and no thought is lost", () => {
   const turns = ["u", ...times(7), "say edit", "read", "p", "read", "u", "read", "todowrite", ...times(8), "question", "read"]
   for (const mute of [true, false]) for (let step = 1; step < turns.length; step++) {
-    const before = notes(turns.slice(0, step), { ask: "balanced" }, { mute }).messages, after = notes(turns.slice(0, step + 1), { ask: "balanced" }, { mute }).messages
+    const before = notes(turns.slice(0, step), { ask: "balanced" }, { mute, steps: true }).messages, after = notes(turns.slice(0, step + 1), { ask: "balanced" }, { mute, steps: true }).messages
     assert.deepEqual(after.slice(0, before.length), before, `step ${step}`)
   }
   const work = notes(turns, { ask: "balanced" }).messages, summary = notes(turns, { ask: "balanced" }, { working: false }).messages
@@ -62,7 +69,7 @@ test("every request starts with exactly the words of the one before, so nothing 
 test("a note goes after the results of a step, whatever they are", () => {
   for (const [result, wanted] of [[{ type: "json", value: { a: 1 } }, "text"], [{ type: "error", value: "no" }, "error"], [{ type: "content", value: [{ type: "file" }] }, "content"]] as const) {
     const messages = [...sent("u"), { role: "assistant", content: [{ type: "tool-call", name: "a" }, { type: "tool-call", name: "b" }] }, { role: "tool", content: [{ type: "tool-result" }] }, { role: "tool", content: [{ type: "tool-result", result }] }] as Sent[]
-    addNotes(messages, defaults, { people: new Set(["u"]), question: true, mute: false, working: true })
+    addNotes(messages, defaults, { people: new Set(["u"]), question: true, steps: true, mute: false, working: true })
     assert.doesNotMatch(JSON.stringify(messages[2]), /system-update/); assert.match(JSON.stringify(messages[3]), /system-update/); assert.equal((messages[3]!.content[0] as unknown as { result: { type: string } }).result.type, wanted)
   }
 })

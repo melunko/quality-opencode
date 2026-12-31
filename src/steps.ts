@@ -28,6 +28,6 @@ export function openSteps(messages: readonly Message[]): Step[] | undefined {
 export function stepsReply(steps: readonly Step[] | undefined): string {
   if (!steps) return "Nothing to show. Send at least one step with a title."
   if (!steps.length) return "The list is cleared."
-  if (steps.every(step => step.state === "done")) return "Shown. All steps are done: finish with a short summary for the user, what changed and how to check it."
+  if (steps.every(step => step.state === "done")) return "Shown. All steps are done: finish with a short summary for the user: what changed, what you saw working, and what only they can confirm. Do not call that last part fixed."
   return steps.some(step => step.state === "active") ? "Shown." : "Shown. Mark the step you are working on as in_progress."
 }

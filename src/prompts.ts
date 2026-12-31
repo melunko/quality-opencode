@@ -26,6 +26,10 @@ export const askNote = (ask: Settings["ask"]) => ask === "always"
   : "Before your first change: if the user left open how it should look, what it should contain or another choice that would change the result, ask them now with the question tool. If not, go on."
 /** With the first request after a message of the user. A model that is mute beside its calls has a field for it (aloud.ts). */
 export const startNote = (mute: boolean) => `Tell the user in one sentence, in their language, what you are going to do, ${mute ? "in the `a_note` of" : "together with"} your first tool call.`
+/** With the first request too: said only once and far away, the list is forgotten. */
+export const listNote = "If this work has three or more separate parts, show them with todowrite as soon as you know them, before your first change."
+/** The app only names an attached file in the message. A model that also finds an error pasted there goes by that alone. */
+export const fileNote = (files: readonly string[]) => `The user attached ${files.map(file => `\`${file}\``).join(", ")}. Look at it before you settle on a cause or a plan.`
 /** For a model that has only called tools for a while. */
 export const silenceNote = (steps: number, mute: boolean, listed: boolean) => `The user has read nothing from you for ${steps} steps. ${mute ? "In the `a_note` of" : "Together with"} your next tool call, tell them in one or two sentences, in their language, what you found, what looks wrong and what you do next.${listed ? " Bring your todowrite list up to date too." : ""}`
 export const noteField = { type: "string", description: "For the user, who watches you and reads only this, in their language: first what you just found or what looks wrong, then what you do now. One or two short sentences." }
