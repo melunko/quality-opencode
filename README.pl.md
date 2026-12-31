@@ -31,9 +31,12 @@ każdym starcie i raz dziennie. Żeby odinstalować, usuń ten wpis. Wszystkie t
 | **Popraw moją wiadomość** | Różdżka w polu wiadomości albo `Alt+R` przepisuje wiadomość jaśniej. Drugie naciśnięcie przywraca oryginał. |
 | **Ochrona** | Pyta przed komendami, które usuwają foldery lub wymuszają usunięcie, przepisują historię, wyrzucają zmiany bez commita, kasują dane lub coś publikują, i mówi dlaczego. |
 | **Na czym skończyliśmy?** | `/recap` streszcza rozmowę, do której wracasz. |
+| **Zakładka GitHub** | Historia projektu jako drzewko, w panelu bocznym pod plusem. Pokazuje commity, branche i to, gdzie jesteś; po najechaniu widać, ile się zmieniło. Przyciski: zrób commit, wyślij, pobierz, nowy branch, przejdź tutaj, cofnij. Z [Reip Wyglądy](https://github.com/melunko/opencode-looks) drzewko wygląda jak Twój motyw. |
 | **Przycisk ustawień** | Ikona wśród ikon po lewej stronie górnego paska otwiera i zamyka ustawienia aplikacji. W Windowsie zajmuje miejsce Automatyzacji, które nadal otworzysz z palety poleceń; w innych systemach i w wąskim oknie stoi na końcu paska. |
 
 ![Gotowy plan czeka na Twoje „tak”](docs/plan.png)
+
+![Zakładka GitHub w wyglądzie Senne foki](docs/github.pl.webp)
 
 Każdą część można wyłączyć w **Ustawienia › Mody Reip › Reip Quality** (`/quality`); różdżka i `/recap` działają tylko na żądanie. Po
 polsku, gdy aplikacja jest po polsku, a w innych przypadkach po angielsku.
@@ -42,6 +45,8 @@ polsku, gdy aplikacja jest po polsku, a w innych przypadkach po angielsku.
 
 - **Ochrona to pas bezpieczeństwa, a nie piaskownica.** Czyta treść komend. Zwykłe `rm notatki.txt` wykona się bez pytania, skrypt lub nietypowy zapis może ją ominąć, a gdy pozwolisz OpenCode akceptować wszystko, ustępuje.
 - Zmienia tylko „pozwól” na pytanie. Twoje reguły `ask` i `deny` zostają bez zmian.
+- **Zakładka GitHub używa tylko Twojego gita i Twojego konta.** Działa z każdym zdalnym repozytorium, nie tylko z GitHubem. Otwarta, najwyżej raz na pięć minut pyta je, czy jest coś nowego. „Zrób commit” bierze wszystkie zmienione pliki, więc te z hasłami wpisz do `.gitignore`; pełną listę widać po najechaniu na ich liczbę.
+- **Cofanie niczego nie gubi.** Wysłany commit dostaje commit odwrotny, a cofnięty commit lub branch można przywrócić przez 7 dni. Mod nigdy nie wymusza wysłania. Gdy pobranie skończyłoby się konfliktem, wszystko zostaje, jak było.
 - Kroki podaje model, przez listę zadań samego OpenCode, `todowrite`. Jeśli włączono ją przez `experimental.todo`, zostaje oryginał.
 - Przepisywanie, streszczenie i kroki pisane przez AI wysyłają tekst do modelu, którego już używasz, za każdym razem jednym dodatkowym zapytaniem. Streszczenie czyta całą rozmowę, więc przy długiej kosztuje więcej. Wbudowane kolejne kroki są darmowe.
 - Pytania, notatki i kroki są od początku włączone. Razem dodają do każdego zapytania około 500 tokenów, a do pracy agenta kilka zdań. Prośba o pytanie lub notatkę, za każdym razem około 50 tokenów, zostaje w tym, co czyta model, a Ty jej nie widzisz. Gdyby znikała z następnego zapytania, część dostawców liczyłaby całą rozmowę od nowa za pełną cenę, a Claude traciłby swoje przemyślenia.

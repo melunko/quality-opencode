@@ -35,7 +35,8 @@ test("the server's texts exist in both languages", () => {
 test("both languages of the window say the same", () => {
   const words = (language: string) => JSON.parse(readFileSync(new URL(`../gui/locales/${language}.json`, import.meta.url), "utf8")) as Record<string, string>
   const en = words("en"), pl = words("pl")
-  assert.deepEqual(Object.keys(en).sort(), Object.keys(pl).sort())
+  const few = (key: string) => key.endsWith(".few") // Polish has one more form for numbers
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(pl).filter(key => !few(key)).sort())
   for (const key of Object.keys(en)) assert.deepEqual(pl[key]!.match(/\{\{\w+\}\}/g)?.sort(), en[key]!.match(/\{\{\w+\}\}/g)?.sort(), key)
 })
 test("damaged settings fall back, known ones survive", () => {

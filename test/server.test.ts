@@ -9,7 +9,7 @@ async function start(saved: object = {}) {
   const hooks = new Map<string, (event: any) => unknown>(), tools = new Map<string, unknown>()
   const hook = (domain: string) => async (name: string, run: (event: any) => unknown) => { hooks.set(`${domain}.${name}`, run) }
   let rpc: any
-  await plugin.setup({
+  await plugin.setup({ location: { directory: process.cwd() },
     storage: { get: async () => stored, set: async (_key: string, value: unknown) => { stored = value } },
     session: { hook: hook("session"), context: async () => [{ id: "m1", type: "user" }, { id: "m2", type: "synthetic" }, { id: "m3", type: "user" }] }, permission: { hook: hook("permission") },
     tool: { hook: hook("tool"), transform: async (run: (editor: unknown) => void) => run({ get: (id: string) => tools.get(id), add: (tool: { name: string }) => tools.set(tool.name, tool) }) },

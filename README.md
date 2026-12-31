@@ -31,9 +31,12 @@ every start and once a day. To uninstall, remove the line. All three mods at onc
 | **Improve my message** | The wand in the message field or `Alt+R` rewrites your message clearly. Press it again to get the original back. |
 | **Safety net** | Asks before commands that delete folders or force a deletion, rewrite history, throw away uncommitted work, drop data or publish, and says why. |
 | **Where were we?** | `/recap` sums up a conversation you come back to. |
+| **GitHub panel** | The history of the project as a tree, under the plus of the side panel. It shows commits, branches and where you are; point at one to see how much it changed. Buttons: commit, push, pull, new branch, go here, undo. With [Reip Looks](https://github.com/melunko/opencode-looks) the tree is dressed like your theme. |
 | **Settings button** | A gear among the icons at the left of the title bar opens and closes the settings of the app. On Windows it takes the place of Automations, which the command palette still opens; elsewhere and in a narrow window it is at the end of the bar. |
 
 ![A finished plan waits for your yes](docs/plan.png)
+
+![The GitHub panel in the Dreaming seals look](docs/github.webp)
 
 Each part can be switched off in **Settings › Reip mods › Reip Quality** (`/quality`); the wand and `/recap` only act when you call
 them. In Polish when the app is, otherwise in English.
@@ -42,6 +45,8 @@ them. In Polish when the app is, otherwise in English.
 
 - **The safety net is a seat belt, not a sandbox.** It reads the text of shell commands. A plain `rm notes.txt` runs without a question, a script or an unusual spelling can get past it, and it steps aside when you let OpenCode accept every request.
 - It only ever turns "allow" into a question. Your own `ask` and `deny` rules stay as they are.
+- **The GitHub panel uses only your own git and your own account.** It works with any remote, not only GitHub. While it is open it asks the remote for news, at most once in five minutes. "Commit" takes every changed file, so keep files with secrets in `.gitignore`; point at their number to see which ones.
+- **Undoing loses nothing.** A pushed commit gets its opposite as a new one, and an undone commit or branch can be brought back for 7 days. The mod never forces a push. When a pull would end in a conflict, everything stays as it was.
 - The steps come from the model, through OpenCode's own checklist tool, `todowrite`. If you switched that on yourself with `experimental.todo`, the original stays.
 - Rewriting, recap and AI-written next steps send text to the model you already use, one extra request each. A recap reads the whole conversation, so a long one costs more. The built-in next steps are free.
 - Questions, notes and steps are on from the start. Together they add about 500 tokens to each request, and a few sentences to the agent's work. The request to ask or to write a note, about 50 tokens each time, stays in what the model reads, and you do not see it. Were it gone from the next request, some providers would charge the full price for the whole conversation again and Claude would lose what it thought.

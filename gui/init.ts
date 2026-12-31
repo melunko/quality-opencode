@@ -1,8 +1,9 @@
 import plugin from "@opencode/plugin"
 import ui from "@opencode/ui"
+import { gitPanel } from "./git"
 import { together } from "./together"
 
-interface Settings { ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; notes: boolean; live: boolean; next: "off" | "simple" | "ai"; gear: boolean; language: "en" | "pl" }
+interface Settings { ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; notes: boolean; live: boolean; next: "off" | "simple" | "ai"; git: boolean; gear: boolean; language: "en" | "pl" }
 interface Offer { messageID: string; plan: boolean; steps: string[]; asked: string; answered: string; model?: { providerID: string; id: string } }
 interface Shown { sessionId: string; offer: Offer; /** Written by the model instead of the built-in ones. */ ideas?: string[] }
 
@@ -19,8 +20,7 @@ export default plugin.defineWindow((ctx) => {
   const guard = (run: () => unknown) => () => {
     task.spawn(async () => { try { await run() } catch (error) { Toast.Error(t("title"), error instanceof Error && error.message ? error.message : t("failed")) } })
   }
-  async function ask<T>(method: string, input: Record<string, unknown>, timeout = 60): Promise<T> {
-    const directory = Sessions.Routed()?.directory || Composer.Directory()
+  async function ask<T>(method: string, input: Record<string, unknown>, timeout = 60, directory = Sessions.Routed()?.directory || Composer.Directory()): Promise<T> {
     const answer = await Server.RpcAsync("quality-opencode", method, input, { timeout, ...(directory ? { directory } : {}) })
     if (!answer.ok) throw new Error(answer.status === 404 ? t("noServer") : answer.json?.message ?? answer.error ?? t("failed"))
     return answer.json.output as T
@@ -130,17 +130,19 @@ export default plugin.defineWindow((ctx) => {
   ctx.AddSlot({ id: "gear", at: "titlebar.end", order: 10, render: view => view.Memo("gear", place(), () => settings?.gear && !left() ? gear(view) : null) })
   ctx.AddSlot({ id: "gear-left", at: "window.overlay", render: view => view.Memo("gear-left", place(), () => settings?.gear && left() ? ui.row({ pin: { left: 132, top: 8 }, fill: "bg-weak" }, [gear(view)]) : null) })
 
-  const settingsPage = together(ctx, { id: "quality", name: () => t("title"), hint: () => t("pageHint"), icon: "checklist", order: 1, entries: () => ["ask", "notes", "live", "plan", "next", "guard", "gear"].map(id => ({ id, title: t(id) })), render: view => {
+  gitPanel(ctx, { t, ask, on: () => settings?.git ?? true })
+
+  const settingsPage = together(ctx, { id: "quality", name: () => t("title"), hint: () => t("pageHint"), icon: "checklist", order: 1, entries: () => ["ask", "notes", "live", "plan", "next", "guard", "git", "gear"].map(id => ({ id, title: t(id) })), render: view => {
     if (!opened) { opened = true; guard(sync)() }
     return view.Memo("page", version(), () => {
       if (!settings) return ui.row({ w: "full", pad: 24, center: true }, [ui.loader({ size: 16 })])
       const current = settings
-      const flip = (id: "notes" | "live" | "plan" | "guard" | "gear") => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.switch({ key: `quality-set-${id}`, label: t(id), checked: current[id], onChange: view.Handler(event => guard(() => sync({ [id]: event.checked === true }))()) }))
+      const flip = (id: "notes" | "live" | "plan" | "guard" | "git" | "gear") => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.switch({ key: `quality-set-${id}`, label: t(id), checked: current[id], onChange: view.Handler(event => guard(() => sync({ [id]: event.checked === true }))()) }))
       const pick = <K extends "ask" | "next">(id: K, values: Settings[K][]) => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.select({ key: `quality-set-${id}`, value: current[id], options: values.map(value => ({ value, label: t(`${id}.${value}`) })), onChange: view.Handler(event => guard(() => sync({ [id]: event.value }))()) }))
       return ui.col({ w: "full", gap: 24 }, [
         ui.settingsList({ title: t("groupWork") }, [pick("ask", ["off", "balanced", "always"]), flip("notes"), flip("live"), flip("plan"), flip("guard")]),
         ui.settingsList({ title: t("groupAfter") }, [pick("next", ["off", "simple", "ai"])]),
-        ui.settingsList({ title: t("groupWindow") }, [flip("gear")]),
+        ui.settingsList({ title: t("groupWindow") }, [flip("git"), flip("gear")]),
         ui.text(t("costs"), { size: 12, lineHeight: 18, color: "text-weaker", wrap: true }),
       ])
     })
