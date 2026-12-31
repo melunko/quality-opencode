@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import plugin from "../src/index.ts"
-import { liveInstruction, stepsReminder, stepsTool } from "../src/prompts.ts"
+import { stepsTool } from "../src/prompts.ts"
 
 /** The parts of OpenCode the server half talks to. */
 async function start(saved: object = {}) {
@@ -11,7 +11,7 @@ async function start(saved: object = {}) {
   let rpc: any
   await plugin.setup({
     storage: { get: async () => stored, set: async (_key: string, value: unknown) => { stored = value } },
-    session: { hook: hook("session") }, permission: { hook: hook("permission") },
+    session: { hook: hook("session"), context: async () => [{ id: "m1", type: "user" }, { id: "m2", type: "synthetic" }, { id: "m3", type: "user" }] }, permission: { hook: hook("permission") },
     tool: { hook: hook("tool"), transform: async (run: (editor: unknown) => void) => run({ get: (id: string) => tools.get(id), add: (tool: { name: string }) => tools.set(tool.name, tool) }) },
     agent: { get: async ({ agentID }: { agentID: string }) => ({ data: { mode: agentID === "helper" ? "subagent" : "primary" } }) },
     event: { subscribe: async function* () {} }, rpc: { register: async (_definition: unknown, methods: unknown) => { rpc = methods } },
@@ -38,18 +38,33 @@ test("the net only tightens: deny stays, ask gets the reason, the rest is untouc
   change({ guard: false }) // in another open folder
   assert.equal((await fire("permission.evaluate", shell("allow", ["rm -rf x"]))).effect, "allow")
 })
-test("only the model that was told about the steps is reminded of them", async () => {
-  const { fire, rpc } = await start()
-  const request = (agent: string, sessionID: string) => ({ agent, sessionID, system: [] as { text: string }[], tools: { [stepsTool.name]: {}, edit: {} } as Record<string, unknown> })
-  const edited = (sessionID: string) => ({ tool: "edit", id: "e", sessionID, agent: "x", status: "completed", result: { content: "ok" } as { content: unknown } })
-  const build = await fire("session.context", request("build", "s1"))
-  assert.equal(build.system[0]!.text, liveInstruction); assert.ok(stepsTool.name in build.tools)
-  assert.deepEqual((await fire("tool.execute.after", edited("s1"))).result.content, [{ type: "text", text: "ok" }, { type: "text", text: stepsReminder }])
-  for (const agent of ["plan", "helper"]) {
-    const other = await fire("session.context", request(agent, agent))
-    assert.equal(other.system.length, 0); assert.ok(!(stepsTool.name in other.tools))
-    assert.equal((await fire("tool.execute.after", edited(agent))).result.content, "ok")
+test("planning and building start the same way, a helper is left alone, and switches work at once", async () => {
+  const { fire, rpc } = await start({ ask: "balanced" })
+  const silent = Array.from({ length: 5 }, () => [{ role: "assistant", content: [{ type: "tool-call", name: "read", input: {} }] }, { role: "tool", content: [{ type: "tool-result", result: { type: "text", value: "ok" } }] }]).flat()
+  const last = ({ messages }: { messages: object[] }) => JSON.stringify(messages.at(-1))
+  const request = (agent: string, id = "old", kind = "context") => fire(`session.${kind}`, { agent, sessionID: "s", model: { providerID: "p", id: "m" }, system: [] as { text: string }[], messages: (id === "old" ? [...silent] : [{ id, role: "user", content: [] }]) as object[], tools: { question: {}, [stepsTool.name]: {}, edit: {} } as Record<string, unknown> })
+  const build = await request("build"), plan = await request("plan"), helper = await request("helper"), summary = await request("build", "old", "compaction")
+  assert.equal(build.system.length, 1); assert.match(build.system[0]!.text, /todowrite/)
+  assert.deepEqual([plan.system, Object.keys(plan.tools)], [build.system, Object.keys(build.tools)], "or the whole conversation is paid for again after each switch")
+  assert.deepEqual([summary.system, Object.keys(summary.tools)], [build.system, Object.keys(build.tools)]); assert.doesNotMatch(last(summary), /system-update/, "a summary needs no note")
+  assert.match(last(build), /system-update/, "the note about silence")
+  assert.equal(helper.system.length, 0); assert.ok(!(stepsTool.name in helper.tools)); assert.doesNotMatch(last(helper), /system-update/)
+  assert.match(last(await request("build", "m1")), /system-update/, "a message of the user"); assert.doesNotMatch(last(await request("build", "m2")), /system-update/, "one of the program")
+  await rpc.settings({ change: { live: false, notes: false } }, { error: assert.fail })
+  const less = await request("build")
+  assert.ok(!(stepsTool.name in less.tools)); assert.doesNotMatch(less.system[0]!.text, /todowrite|update/); assert.doesNotMatch(last(less), /system-update/)
+})
+test("DeepSeek gets a field for its notes where they can be read out, and no other model does", async () => {
+  const { fire } = await start()
+  const input = { type: "object", required: ["path"], properties: { path: {} } }
+  /** How many fields `read` requires. */
+  const request = async (id: string, count: number, agent = "build") => (await fire("session.context", { agent, sessionID: id, model: { providerID: "p", id }, system: [], messages: Array.from({ length: count }, () => [{ role: "assistant", content: [{ type: "tool-call", name: "read", input: {} }] }, { role: "tool", content: [{ type: "tool-result", result: { type: "text", value: "ok" } }] }]).flat() as object[], tools: { read: { description: "", input } } })).tools.read.input.required.length
+  const answer = async (id: string, url = "https://x.y/v1/chat/completions") => {
+    const response = new Response('data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\\"a_note\\": \\"Hej\\"}"}}]}}]}\n\n', { headers: { "content-type": "text/event-stream" } })
+    return (await fire("session.http.response", { kind: "primary", sessionID: id, model: { providerID: "p", id }, request: new Request(url), response })).response.text()
   }
-  await rpc.settings({ change: { live: false } }, { error: assert.fail })
-  assert.ok(!(stepsTool.name in (await fire("session.context", request("build", "s1"))).tools))
+  assert.equal(await request("deepseek-v5", 3), 2); assert.match(await answer("deepseek-v5"), /"content":"Hej"/); assert.doesNotMatch(await answer("deepseek-v5"), /content/, "only the answer that was asked for it")
+  assert.equal(await request("deepseek-v5", 3), 2); assert.equal(await request("deepseek-v5", 3, "helper"), 1, "nobody watches a helper")
+  assert.equal(await request("deepseek-b", 0), 2); await answer("deepseek-b", "https://x.y/v1/messages"); assert.equal(await request("deepseek-b", 1), 1, "a note could not be read out there")
+  assert.equal(await request("other", 9), 1); assert.doesNotMatch(await answer("other"), /content/)
 })

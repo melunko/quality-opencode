@@ -23,8 +23,9 @@ każdym starcie i raz dziennie. Żeby odinstalować, usuń ten wpis. Wszystkie t
 
 | | |
 | --- | --- |
-| **Pyta, zamiast zgadywać** | Gdy brakujący szczegół zmieniłby wynik, agent najpierw zadaje do trzech krótkich pytań z gotowymi odpowiedziami. |
-| **Kroki** | W zadaniu z kilku części agent pisze listę i odhacza ją podczas pracy. |
+| **Pyta, zamiast zgadywać** | Gdy wynik zależy od decyzji, którą możesz podjąć tylko Ty, agent najpierw zadaje do trzech krótkich pytań z gotowymi odpowiedziami. |
+| **Notatki podczas pracy** | Agent mówi, co zamierza zrobić, a potem co znalazł, co mu nie pasuje i co robi dalej. Po pięciu krokach w ciszy mod prosi go o notatkę. |
+| **Kroki** | W pracy z trzech lub więcej części agent pisze listę i ją odhacza. |
 | **Zatwierdzanie planu** | Gotowy plan dostaje przyciski: buduj, buduj w nowej rozmowie albo planuj dalej. |
 | **Kolejne kroki** | Po każdej turze: pokaż zmiany, uruchom testy, zrób commit. Opcjonalnie pisze je model AI. |
 | **Popraw moją wiadomość** | Różdżka w polu wiadomości albo `Alt+R` przepisuje wiadomość jaśniej. Drugie naciśnięcie przywraca oryginał. |
@@ -43,7 +44,10 @@ polsku, gdy aplikacja jest po polsku, a w innych przypadkach po angielsku.
 - Zmienia tylko „pozwól” na pytanie. Twoje reguły `ask` i `deny` zostają bez zmian.
 - Kroki podaje model, przez listę zadań samego OpenCode, `todowrite`. Jeśli włączono ją przez `experimental.todo`, zostaje oryginał.
 - Przepisywanie, streszczenie i kroki pisane przez AI wysyłają tekst do modelu, którego już używasz, za każdym razem jednym dodatkowym zapytaniem. Streszczenie czyta całą rozmowę, więc przy długiej kosztuje więcej. Wbudowane kolejne kroki są darmowe.
-- Pytania i kroki są od początku włączone. Dodają do zapytań agenta krótkie instrukcje i kilka wywołań, więc zużywa trochę więcej tokenów.
+- Pytania, notatki i kroki są od początku włączone. Razem dodają do każdego zapytania około 500 tokenów, a do pracy agenta kilka zdań. Prośba o pytanie lub notatkę, za każdym razem około 50 tokenów, zostaje w tym, co czyta model, a Ty jej nie widzisz. Gdyby znikała z następnego zapytania, część dostawców liczyłaby całą rozmowę od nowa za pełną cenę, a Claude traciłby swoje przemyślenia.
+- **DeepSeek pracuje w ciszy.** To, co pisze obok użycia narzędzia, często ginie po drodze albo psuje się samo użycie. Dostaje więc w narzędziach pole `a_note`, około 500 tokenów więcej na zapytanie, a mod co kilka kroków pokazuje Ci taką notatkę. Inne ciche modele dostają tylko przypomnienie, a Nemotron 3 Ultra często je pomija.
+- To, jak dobrze model pyta, zależy od modelu. Daliśmy czterem modelom (DeepSeek V4.1 Flash, Nemotron 3 Ultra, Particle 1, Claude Haiku 5.5) trzy małe zadania z otwartym wyborem. Z modem zapytały w 44 z 47 prób, bez niego w 2 z 18. Zadania, w których wszystko było jasne, nie wywołały żadnego pytania.
+- Zdanie o notatkach pochodzi z [własnego agenta DeepSeeka](https://github.com/deepseek-ai/deepseek-harness); sam OpenCode nic o nich temu modelowi nie mówi.
 - Wiadomość, która wskazuje pliki przez `@`, nie jest przepisywana, bo wskazania zmieniłyby się w zwykłe słowa.
 - Przetestowane na Windows 11 z OpenCode 2.7.0. Linux i macOS nie były jeszcze testowane.
 - API wtyczek aplikacji desktopowej jest jeszcze eksperymentalne, więc przyszłe wydanie może coś zepsuć.

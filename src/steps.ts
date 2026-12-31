@@ -1,5 +1,5 @@
 /** The agent's checklist, read from the calls in a conversation. */
-import { stepsReminder, stepsTool, updateReminder } from "./prompts.ts"
+import { stepsTool } from "./prompts.ts"
 
 export interface Step { title: string; state: "pending" | "active" | "done" }
 interface ToolPart { type: "tool"; name: string; state: { status: string; input: unknown } }
@@ -24,23 +24,6 @@ export function openSteps(messages: readonly Message[]): Step[] | undefined {
     const steps = stepsOf(part)
     if (steps) return steps.some(step => step.state !== "done") ? steps : undefined
   }
-}
-/** Calls since the model last sent its list, and the number at which it is reminded. */
-export interface Pace { calls: number; remindAt: number }
-/** What to add to the result of a call, so that the list the user sees stays true. */
-export function remind(pace: Map<string, Pace>, sessionID: string, tool: string): string | undefined {
-  if (tool === stepsTool.name) { pace.set(sessionID, { calls: 0, remindAt: 3 }); return }
-  const changes = tool === "edit" || tool === "write" || tool === "patch"
-  const known = pace.get(sessionID)
-  if (!known) {
-    if (!changes) return
-    pace.set(sessionID, { calls: 0, remindAt: Infinity })
-    return stepsReminder
-  }
-  // OpenCode shows what a command returns, but not what these return.
-  if (++known.calls < known.remindAt || !(changes || tool === "read" || tool === "glob" || tool === "grep")) return
-  known.remindAt = known.calls * 3
-  return updateReminder
 }
 export function stepsReply(steps: readonly Step[] | undefined): string {
   if (!steps) return "Nothing to show. Send at least one step with a title."

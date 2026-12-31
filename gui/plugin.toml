@@ -1,7 +1,7 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "quality"
 name = "Reip Quality"
-version = "2.2.0"
+version = "2.3.0"
 contract = "1.22"
 entry = "init.ts"
 description = "Plan approval, next steps, better prompts and a recap"

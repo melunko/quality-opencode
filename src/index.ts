@@ -1,11 +1,14 @@
 import { Plugin } from "@opencode/plugin"
+import type { SessionContext } from "@opencode/plugin/promise/session"
 import { build, offerFor } from "./after.ts"
+import { addField, aloud } from "./aloud.ts"
 import { danger, type Danger } from "./guard.ts"
 import { translator } from "./i18n.ts"
-import { parseSteps, remind, stepsReply, type Pace } from "./steps.ts"
-import { askInstruction, improvePrompt, liveInstruction, nextPrompt, parseNext, recapPrompt, stepsTool } from "./prompts.ts"
+import { addNotes, type Sent } from "./notes.ts"
+import { improvePrompt, nextPrompt, parseNext, recapPrompt, stepsTool, talkInstruction } from "./prompts.ts"
 import { QualityRPC } from "./rpc.ts"
 import { normalize, type Settings } from "./settings.ts"
+import { parseSteps, stepsReply } from "./steps.ts"
 
 type Model = { providerID: string; id: string; variant?: string }
 export default Plugin.define({
@@ -20,27 +23,38 @@ export default Plugin.define({
 
     // Subagents get their task from another agent and cannot be answered by the user.
     const subagents = new Map<string, boolean>()
-    /** Conversations whose model was told to publish its steps. */
-    const guided = new Set<string>()
-    await ctx.session.hook("context", async event => {
+    const full = (model: Model) => `${model.providerID}/${model.id}`
+    /** Models whose answers do not come as chat completions, the only format a note can be read out of. */
+    const unreadable = new Set<string>()
+    /** DeepSeek says nothing beside its calls, however often it is asked. It is known by its name: another silent model, Nemotron 3 Ultra, ignored the field for a note as well. */
+    const isMute = (model: Model) => /deepseek/i.test(model.id) && !unreadable.has(full(model))
+    /** What every request about a conversation has in common. It is the same for planning, building and the summary, or the model would read the whole conversation again at full price. */
+    const prepare = async (event: SessionContext, working = false): Promise<void> => {
       await load()
-      const agent = event.agent
+      const { agent } = event
       if (!subagents.has(agent)) subagents.set(agent, await ctx.agent.get({ agentID: agent }).then(reply => reply.data.mode === "subagent", () => false))
       const direct = !subagents.get(agent)
-      const instruction = askInstruction(settings.ask)
-      if (direct && instruction && "question" in event.tools) event.system.push({ type: "text", text: instruction })
-      // A plan is the result of planning, so the planner needs no list of its own.
-      if (direct && settings.live && agent !== "plan" && stepsTool.name in event.tools) {
-        guided.add(event.sessionID)
-        event.system.push({ type: "text", text: liveInstruction })
-      } else {
-        guided.delete(event.sessionID)
-        if (ours) delete event.tools[stepsTool.name]
-      }
+      if (ours && !(direct && settings.live)) delete event.tools[stepsTool.name]
+      if (!direct) return
+      const mute = isMute(event.model)
+      const instruction = talkInstruction(settings, { question: "question" in event.tools, steps: stepsTool.name in event.tools }, mute)
+      if (instruction) event.system.push({ type: "text", text: instruction })
+      if (settings.notes && mute) addField(event.tools as never)
+      const people = (await ctx.session.context({ sessionID: event.sessionID }).catch(() => [])).filter(({ type }) => type === "user").map(({ id }) => id as string)
+      if (addNotes(event.messages as unknown as Sent[], settings, { people: new Set(people), question: "question" in event.tools, mute, working })) due.add(event.sessionID)
+    }
+    /** Conversations whose next answer carries a note for the user. */
+    const due = new Set<string>()
+    await ctx.session.hook("context", event => prepare(event, true))
+    for (const kind of ["compaction", "generate"] as const) await ctx.session.hook(kind, event => prepare(event))
+    await ctx.session.hook("http.response", event => {
+      const { response } = event
+      if (event.kind !== "primary" || !response.ok || !response.body) return
+      const chat = /\/chat\/completions\b/.test(event.request.url) && /event-stream/.test(response.headers.get("content-type") ?? "")
+      if (!chat) unreadable.add(full(event.model))
+      if (due.delete(event.sessionID) && chat) event.response = new Response(aloud(response.body as never) as never, response)
     })
     let ours = false
-    const pace = new Map<string, Pace>()
-    await ctx.session.hook("prompt", event => { pace.delete(event.sessionID) })
     // The list lives in the conversation itself: OpenCode draws it from the call, so there is nothing to store.
     // OpenCode has the same tool behind experimental.todo; whoever switched that on keeps the original.
     await ctx.tool.transform(editor => {
@@ -64,14 +78,7 @@ export default Plugin.define({
       const found = typeof line === "string" && danger(line)
       if (found) risky.set(event.id, found)
     })
-    await ctx.tool.hook("execute.after", event => {
-      risky.delete(event.id)
-      if (guided.has(event.sessionID) && event.status === "completed") {
-        const note = remind(pace, event.sessionID, event.tool)
-        const { content } = event.result
-        if (note) event.result = { ...event.result, content: [...typeof content === "string" ? [{ type: "text" as const, text: content }] : content ?? [], { type: "text", text: note }] }
-      }
-    })
+    await ctx.tool.hook("execute.after", event => { risky.delete(event.id) })
     await ctx.rpc.register(QualityRPC, {
       settings: async (value, request) => {
         const { change } = value as { change?: Partial<Settings> }

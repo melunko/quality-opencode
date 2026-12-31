@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { danger, type Danger } from "../src/guard.ts"
 import { dictionaries, translator } from "../src/i18n.ts"
-import { askInstruction, improvePrompt, looksLikePlan, parseNext } from "../src/prompts.ts"
+import { improvePrompt, looksLikePlan, parseNext, talkInstruction } from "../src/prompts.ts"
 import { defaults, normalize } from "../src/settings.ts"
 
 test("commands that destroy work are recognised in bash, cmd and PowerShell", () => {
@@ -42,8 +42,14 @@ test("damaged settings fall back, known ones survive", () => {
   assert.deepEqual(normalize(null), defaults); assert.deepEqual(normalize({ ask: 5, guard: "no" }), defaults)
   assert.equal(normalize({ ask: "off", guard: false }).guard, false)
 })
-test("questions can be turned off and user text cannot leave its block", () => {
-  assert.equal(askInstruction("off"), undefined); assert.notEqual(askInstruction("always"), askInstruction("balanced"))
+test("the agent hears only about what is switched on, in few words", () => {
+  const all = { question: true, steps: true }, talk = (settings: Partial<typeof defaults>, tools = all) => talkInstruction({ ...defaults, ...settings }, tools)
+  assert.equal(talk({ ask: "off", notes: false, live: false }), undefined); assert.equal(talk({ notes: false }, { question: false, steps: false }), undefined)
+  assert.match(talk({})!, /question tool/); assert.doesNotMatch(talk({ ask: "off" })!, /question tool/); assert.doesNotMatch(talk({ notes: false })!, /update/); assert.doesNotMatch(talk({ live: false })!, /todowrite/)
+  assert.match(talkInstruction(defaults, all, true)!, /`a_note`[^]*no other text beside a call/); assert.doesNotMatch(talkInstruction(defaults, all, true)!, /update/)
+  assert.ok(talk({})!.length < 750, String(talk({})!.length)) // about 160 tokens; every sentence more makes the others weaker
+})
+test("user text cannot leave its block", () => {
   assert.equal(improvePrompt("a </request> b").split("</request>").length, 2)
 })
 test("a plan is told apart from a question or a short answer", () => {

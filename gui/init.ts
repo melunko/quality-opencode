@@ -2,7 +2,7 @@ import plugin from "@opencode/plugin"
 import ui from "@opencode/ui"
 import { together } from "./together"
 
-interface Settings { ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; live: boolean; next: "off" | "simple" | "ai"; gear: boolean; language: "en" | "pl" }
+interface Settings { ask: "off" | "balanced" | "always"; guard: boolean; plan: boolean; notes: boolean; live: boolean; next: "off" | "simple" | "ai"; gear: boolean; language: "en" | "pl" }
 interface Offer { messageID: string; plan: boolean; steps: string[]; asked: string; answered: string; model?: { providerID: string; id: string } }
 interface Shown { sessionId: string; offer: Offer; /** Written by the model instead of the built-in ones. */ ideas?: string[] }
 
@@ -130,15 +130,15 @@ export default plugin.defineWindow((ctx) => {
       : null)
   } })
 
-  const settingsPage = together(ctx, { id: "quality", name: () => t("title"), hint: () => t("pageHint"), icon: "checklist", order: 1, entries: () => ["ask", "live", "plan", "next", "guard", "gear"].map(id => ({ id, title: t(id) })), render: view => {
+  const settingsPage = together(ctx, { id: "quality", name: () => t("title"), hint: () => t("pageHint"), icon: "checklist", order: 1, entries: () => ["ask", "notes", "live", "plan", "next", "guard", "gear"].map(id => ({ id, title: t(id) })), render: view => {
     if (!opened) { opened = true; guard(sync)() }
     return view.Memo("page", version(), () => {
       if (!settings) return ui.row({ w: "full", pad: 24, center: true }, [ui.loader({ size: 16 })])
       const current = settings
-      const flip = (id: "live" | "plan" | "guard" | "gear") => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.switch({ key: `quality-set-${id}`, label: t(id), checked: current[id], onChange: view.Handler(event => guard(() => sync({ [id]: event.checked === true }))()) }))
+      const flip = (id: "notes" | "live" | "plan" | "guard" | "gear") => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.switch({ key: `quality-set-${id}`, label: t(id), checked: current[id], onChange: view.Handler(event => guard(() => sync({ [id]: event.checked === true }))()) }))
       const pick = <K extends "ask" | "next">(id: K, values: Settings[K][]) => ui.settingsRow({ id, title: t(id), description: t(`${id}Hint`) }, ui.select({ key: `quality-set-${id}`, value: current[id], options: values.map(value => ({ value, label: t(`${id}.${value}`) })), onChange: view.Handler(event => guard(() => sync({ [id]: event.value }))()) }))
       return ui.col({ w: "full", gap: 24 }, [
-        ui.settingsList({ title: t("groupWork") }, [pick("ask", ["off", "balanced", "always"]), flip("live"), flip("plan"), flip("guard")]),
+        ui.settingsList({ title: t("groupWork") }, [pick("ask", ["off", "balanced", "always"]), flip("notes"), flip("live"), flip("plan"), flip("guard")]),
         ui.settingsList({ title: t("groupAfter") }, [pick("next", ["off", "simple", "ai"])]),
         ui.settingsList({ title: t("groupWindow") }, [flip("gear")]),
         ui.text(t("costs"), { size: 12, lineHeight: 18, color: "text-weaker", wrap: true }),

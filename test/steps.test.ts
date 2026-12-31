@@ -1,6 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { openSteps, parseSteps, remind, type Message, type Pace, type Step } from "../src/steps.ts"
+import { addNotes, type Now, type Sent } from "../src/notes.ts"
+import { defaults } from "../src/settings.ts"
+import { openSteps, parseSteps, type Message, type Step } from "../src/steps.ts"
 
 const tool = (id: string, name: string, status: string, input: unknown, content: unknown[] = []) => ({ type: "tool", id, name, state: { status, input, content } })
 const answer = (...content: unknown[]) => ({ id: "m", type: "assistant", time: { created: 1 }, content }) as Message
@@ -22,10 +24,45 @@ test("only an unfinished list is carried over to the next message", () => {
   const dropped = answer(tool("3", "todowrite", "completed", { todos: [{ content: "Step 1", status: "cancelled" }] }))
   assert.equal(openSteps([open, dropped]), undefined)
 })
-test("the model is reminded when its list is missing or stands still, but not by a command the user can read", () => {
-  const pace = new Map<string, Pace>()
-  const calls = (...tools: string[]) => tools.map(tool => remind(pace, "s", tool) ? "!" : ".").join("")
-  assert.equal(calls("read", "shell", "write", "write", "read", "read", "read"), "..!....") // once, then it may go on without
-  assert.equal(calls("todowrite", "write", "write", "shell", "grep", "read", "read"), "....!..")
-  assert.equal(calls("todowrite", "write", "write", "todowrite", "read", "read"), "......")
+/** What goes to the model: u is the user, p the program, a letter a call, "say" an answer with words, and every call has its result. */
+const sent = (...turns: string[]): Sent[] => turns.flatMap((turn): Sent[] => turn === "u" || turn === "p" ? [{ id: turn, role: "user", content: [{ type: "text", text: "hi" }] }]
+  : [{ role: "assistant", content: [{ type: "reasoning", text: "hm" }, ...turn.startsWith("say") ? [{ type: "text", text: "Found it." }] : [], { type: "tool-call", name: turn.replace("say ", ""), input: turn === "todowrite" ? list("done", "pending") : {} }] }, { role: "tool", content: [{ type: "tool-result", result: { type: "text", value: "ok" } } as never] }])
+const times = (count: number, turn = "read") => Array<string>(count).fill(turn)
+/** The notes in a conversation: which step each stands before, and its words. */
+function notes(turns: string[], settings: Partial<typeof defaults> = {}, now: Partial<Now> = {}) {
+  const messages = sent(...turns), show = addNotes(messages, { ...defaults, ask: "off", ...settings }, { people: new Set(["u"]), question: true, mute: false, working: true, ...now })
+  const found = messages.filter(({ role }) => role !== "assistant").flatMap((message, step) => { const text = /<system-update>[^]*<\/system-update>/.exec(JSON.stringify(message))?.[0]; return text ? [{ step, text }] : [] })
+  return { messages, show, steps: found.map(({ step }) => step), last: found.find(({ step }) => step === turns.length - 1)?.text ?? "" }
+}
+test("a silent model gets a note every few steps, and one that talks gets none", () => {
+  assert.deepEqual(notes(["u", ...times(13)]).steps, [0, 5, 6, 10, 11]); assert.match(notes(["u", ...times(5)]).last, /5 steps\. Together with/); assert.doesNotMatch(notes(["u", ...times(5)]).last, /list/)
+  assert.match(notes(["u", "todowrite", ...times(4)]).last, /todowrite list/)
+  assert.deepEqual(notes(["u", ...times(20, "say read")]).steps, [0]); assert.deepEqual(notes(["u", ...times(4), "question", ...times(4)]).steps, [0]); assert.deepEqual(notes(["u", ...times(9)], { notes: false }).steps, [])
+})
+test("a mute model writes a note with every call, and some of them are shown", () => {
+  const next = (count: number, first = "u") => notes([first, ...times(count)], {}, { mute: true })
+  assert.deepEqual(Array.from({ length: 5 }, (_, count) => next(count).show), [true, false, true, true, true]); assert.match(next(0).last, /`a_note` of your first/); assert.match(next(2).last, /`a_note` of your next/)
+  assert.ok(!notes(["u"], { notes: false }, { mute: true }).show); assert.ok(!notes(["u"]).show); assert.ok(!next(0, "p").show)
+})
+test("the question belongs before the first change, and only after a message of the user", () => {
+  const asks = (...turns: string[]) => /question tool/.test(notes(turns, { ask: "balanced" }).last)
+  assert.match(notes(["u"], { ask: "balanced" }).last, /question tool.*what you are going to do/); assert.ok(asks("u", "say read")); assert.doesNotMatch(notes(["u", "say read"], { ask: "balanced" }).last, /going to do/)
+  for (const turn of [["u", "say edit"], ["u", "say read", "question"], ["u", ...times(6, "say read")], ["p"], ["u", "say read", "p"]]) assert.ok(!asks(...turn), turn.join())
+  assert.equal(notes(["u"], { ask: "off", notes: false }).last, ""); assert.doesNotMatch(notes(["u"], { ask: "balanced" }, { question: false }).last, /question/); assert.notEqual(notes(["u"], { ask: "always" }).last, notes(["u"], { ask: "balanced" }).last)
+})
+test("every request starts with exactly the words of the one before, so nothing is paid for twice and no thought is lost", () => {
+  const turns = ["u", ...times(7), "say edit", "read", "p", "read", "u", "read", "todowrite", ...times(8), "question", "read"]
+  for (const mute of [true, false]) for (let step = 1; step < turns.length; step++) {
+    const before = notes(turns.slice(0, step), { ask: "balanced" }, { mute }).messages, after = notes(turns.slice(0, step + 1), { ask: "balanced" }, { mute }).messages
+    assert.deepEqual(after.slice(0, before.length), before, `step ${step}`)
+  }
+  const work = notes(turns, { ask: "balanced" }).messages, summary = notes(turns, { ask: "balanced" }, { working: false }).messages
+  assert.deepEqual(summary.slice(0, -1), work.slice(0, -1))
+})
+test("a note goes after the results of a step, whatever they are", () => {
+  for (const [result, wanted] of [[{ type: "json", value: { a: 1 } }, "text"], [{ type: "error", value: "no" }, "error"], [{ type: "content", value: [{ type: "file" }] }, "content"]] as const) {
+    const messages = [...sent("u"), { role: "assistant", content: [{ type: "tool-call", name: "a" }, { type: "tool-call", name: "b" }] }, { role: "tool", content: [{ type: "tool-result" }] }, { role: "tool", content: [{ type: "tool-result", result }] }] as Sent[]
+    addNotes(messages, defaults, { people: new Set(["u"]), question: true, mute: false, working: true })
+    assert.doesNotMatch(JSON.stringify(messages[2]), /system-update/); assert.match(JSON.stringify(messages[3]), /system-update/); assert.equal((messages[3]!.content[0] as unknown as { result: { type: string } }).result.type, wanted)
+  }
 })

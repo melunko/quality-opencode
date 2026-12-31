@@ -1,7 +1,7 @@
 # Reip Quality · desktop edition
 
-Everyday comfort for the [OpenCode](https://opencode.ai) desktop app: the agent asks instead of guessing, shows its steps,
-stops before it breaks something and tells you what you could do next. [Wersja polska](README.pl.md)
+Everyday comfort for the [OpenCode](https://opencode.ai) desktop app: the agent asks instead of guessing, tells you what it is
+doing, stops before it breaks something and shows what you could do next. [Wersja polska](README.pl.md)
 
 ![Next steps after a turn](docs/next.png)
 
@@ -23,8 +23,9 @@ every start and once a day. To uninstall, remove the line. All three mods at onc
 
 | | |
 | --- | --- |
-| **It asks instead of guessing** | When a missing detail would change the result, the agent first asks up to three short questions with ready answers. |
-| **Steps** | In a task with several parts the agent writes a checklist and ticks it off while it works. |
+| **It asks instead of guessing** | When a choice only you can make would change the result, the agent first asks up to three short questions with ready answers. |
+| **Notes while it works** | The agent says what it is about to do, and then what it found, what looks wrong and what comes next. After five steps in silence the mod asks it for a note. |
+| **Steps** | In work with three or more parts the agent writes a checklist and ticks it off. |
 | **Plan approval** | A finished plan gets buttons: build it, build it in a new conversation, or keep planning. |
 | **Next steps** | After a turn: show the changes, run the tests, commit. Optionally written by the AI model. |
 | **Improve my message** | The wand in the message field or `Alt+R` rewrites your message clearly. Press it again to get the original back. |
@@ -43,7 +44,10 @@ them. In Polish when the app is, otherwise in English.
 - It only ever turns "allow" into a question. Your own `ask` and `deny` rules stay as they are.
 - The steps come from the model, through OpenCode's own checklist tool, `todowrite`. If you switched that on yourself with `experimental.todo`, the original stays.
 - Rewriting, recap and AI-written next steps send text to the model you already use, one extra request each. A recap reads the whole conversation, so a long one costs more. The built-in next steps are free.
-- Questions and steps are on from the start. They add short instructions to the agent's requests and a few calls to its work, so it uses slightly more tokens.
+- Questions, notes and steps are on from the start. Together they add about 500 tokens to each request, and a few sentences to the agent's work. The request to ask or to write a note, about 50 tokens each time, stays in what the model reads, and you do not see it. Were it gone from the next request, some providers would charge the full price for the whole conversation again and Claude would lose what it thought.
+- **DeepSeek works in silence.** What it writes beside a tool call often gets lost on the way, or the call itself breaks. So it gets an `a_note` field in the tools, about 500 more tokens per request, and the mod shows you such a note every few steps. Other silent models are only reminded, and Nemotron 3 Ultra often ignores that.
+- How well a model asks depends on the model. We gave four models (DeepSeek V4.1 Flash, Nemotron 3 Ultra, Particle 1, Claude Haiku 5.5) three small tasks that leave a choice open. With the mod they asked in 44 of 47 runs, without it in 2 of 18. Tasks that left nothing open brought no question.
+- The words about notes are the ones DeepSeek gives [its own agent](https://github.com/deepseek-ai/deepseek-harness); OpenCode itself tells DeepSeek nothing about them.
 - A message that mentions files with `@` is not rewritten, because the mentions would turn into plain words.
 - Tested on Windows 11 with OpenCode 2.7.0. Linux and macOS have not been tested yet.
 - OpenCode's plugin API for the desktop app is still experimental, so a future release can break something.
